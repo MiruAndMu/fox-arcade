@@ -4,7 +4,7 @@
 Fox Arcade is a collection of browser-based games built for Miru's heartbeat system. The heartbeat is an AI (Miru) who controls an Android phone via ADB. She taps buttons by their `aria-label` text using `!tap "Label"` and reads the screen via `!screen` which dumps the accessibility tree.
 
 **Repo:** `MiruAndMu/fox-arcade` (GitHub Pages: https://miruandmu.github.io/fox-arcade/)
-**Local:** `/Users/miru/.miru/workspace/fox-arcade/` served at `http://192.168.12.107:19284/`
+**Local:** `/Users/miru/Projects/fox-arcade/` served at `http://192.168.12.107:19284/`
 **Workflow:** Edit locally → test at :19284 → push to GitHub → Pages auto-deploys → phone loads from local server
 
 ## The 7 Games
