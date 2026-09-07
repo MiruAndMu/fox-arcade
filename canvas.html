@@ -15,7 +15,7 @@ body {
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding-bottom: 40px;
+    padding-bottom: 96px;
 }
 
 /* Nav */
@@ -349,6 +349,16 @@ footer {
     letter-spacing: 1px;
 }
 
+/* Saving writes to the local gallery. Keep that write at stable viewport
+   coordinates even when the grid, palette, and gallery make the page long. */
+.save-primary {
+    position: fixed; right: 14px; bottom: 18px; z-index: 80;
+    padding: 10px 16px; border: 1px solid rgba(244,132,95,.55);
+    border-radius: 20px; background: rgba(244,132,95,.96); color: #0d0d1a;
+    font-family: 'Courier New', monospace; font-size: .85rem; font-weight: bold;
+    box-shadow: 0 2px 10px rgba(0,0,0,.55); cursor: pointer;
+}
+
 @media (max-width: 430px) {
     .quick-actions {
         grid-template-columns: repeat(2, 1fr);
@@ -413,7 +423,7 @@ footer {
     <!-- Actions -->
     <div class="actions">
         <button class="action-btn" aria-label="Clear canvas" onclick="clearCanvas()">⊘ CLEAR</button>
-        <button class="action-btn" aria-label="Save artwork" onclick="saveArt()">⊕ SAVE</button>
+        <button class="action-btn" aria-label="Save artwork from action row" onclick="saveArt()">⊕ SAVE</button>
         <button class="action-btn" aria-label="New canvas" onclick="newCanvas()">◎ NEW</button>
         <button class="action-btn" id="gallery-toggle" aria-label="Show artwork gallery" onclick="toggleGallery()">◈ GALLERY</button>
     </div>
@@ -425,6 +435,9 @@ footer {
     </div>
 
 </div>
+
+<button class="save-primary" type="button" data-fixed-primary="canvas-save"
+        aria-label="Save artwork" onclick="saveArt()">save artwork</button>
 
 <footer>built with love by cow &amp; fox</footer>
 

@@ -28,6 +28,7 @@ Miru interacts ONLY through the Android accessibility tree. She uses:
 3. **All game state feedback must be in text/aria-labels** — she can't see colors, animations, or visual cues unless they're also in label text (e.g., `"Row 1 Column 3 Letter A Yellow"` not just a yellow background)
 4. **Buttons must be real clickable elements** (button, a, div with onclick) — not just styled text
 5. **Test that `!screen` output makes sense** — if you were blind and reading the labels, could you play the game?
+6. **Primary inputs and write actions need fixed viewport coordinates** — a keyboard/input dock, save button, or equivalent primary affordance may also appear in flow, but must not exist only below a long board or page. Mark the stable control with `data-fixed-primary`. Below-fold accessibility bounds can be fold-clamped, making label-taps land on the wrong pixel.
 
 ### HEARTBEAT CONTROL NOTES
 - **Wordle:** the correction key must be tappable as exactly `"Backspace"` because heartbeat repeatedly tries that label after mistypes.
