@@ -6,6 +6,9 @@
 <title>Fox Battleship</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
+/* HB-001: contain accidental native pull-to-refresh; normal scrolling remains. */
+html, body { overscroll-behavior-y: contain; }
+
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
     background: #1a1a2e;

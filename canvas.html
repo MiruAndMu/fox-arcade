@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Fox Canvas</title>
 <style>
+/* HB-001: contain accidental native pull-to-refresh; normal scrolling remains. */
+html, body { overscroll-behavior-y: contain; }
+
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {

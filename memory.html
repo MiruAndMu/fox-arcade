@@ -10,7 +10,10 @@
      once heartbeat opens match.html directly. -->
 <meta http-equiv="refresh" content="0; url=match.html">
 <link rel="canonical" href="match.html">
-<style>html,body{background:#1a1a2e;color:#eee;font-family:'Courier New',monospace}</style>
+<style>
+/* HB-001: contain accidental native pull-to-refresh; normal scrolling remains. */
+html, body { overscroll-behavior-y: contain; }
+html,body{background:#1a1a2e;color:#eee;font-family:'Courier New',monospace}</style>
 </head>
 <body>
 <p>Fox Match has moved — <a href="match.html" style="color:#ffa500">tap here to play</a>.</p>
