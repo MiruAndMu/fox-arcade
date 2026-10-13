@@ -88,6 +88,9 @@ h1 {
     font-size: 18px;
     font-weight: bold;
     cursor: pointer;
+    border: 0;
+    padding: 0;
+    font-family: inherit;
     background: #16213e;
     color: #ffffff;
     user-select: none;
@@ -538,7 +541,19 @@ function getCandidates(r, c) {
 function updateAssistStatus() {
     const el = document.getElementById('assist-status');
     if (!selectedCell) {
-        el.textContent = 'No cell selected. Tap an empty cell, then type 1-9 or tap Place number.';
+        // Keep the hint short; exact per-cell labels remain on native buttons.
+        const emptyLabels = [];
+        const cells = document.getElementById('grid').children;
+        for (let r = 0; r < 9 && emptyLabels.length < 2; r++) {
+            for (let c = 0; c < 9 && emptyLabels.length < 2; c++) {
+                if (player[r][c] === 0) {
+                    emptyLabels.push(cells[r * 9 + c].getAttribute('aria-label'));
+                }
+            }
+        }
+        el.textContent = emptyLabels.length
+            ? `Empty: ${emptyLabels.join('; ')}. Tap a cell, then type 1-9.`
+            : 'No empty cells.';
         return;
     }
     const [r, c] = selectedCell;
@@ -653,7 +668,8 @@ function render() {
 
     for (let r = 0; r < 9; r++) {
         for (let c = 0; c < 9; c++) {
-            const cell = document.createElement('div');
+            const cell = document.createElement('button');
+            cell.type = 'button';
             cell.className = 'cell';
 
             if (c % 3 === 2 && c < 8) cell.classList.add('box-right');
