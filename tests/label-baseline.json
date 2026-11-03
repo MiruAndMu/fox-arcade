@@ -24,7 +24,11 @@
     "battleship@phone": "2026-11-03",
     "battleship@narrow": "2026-11-03",
     "battleship-multiplayer@phone": "2026-11-03",
-    "battleship-multiplayer@narrow": "2026-11-03"
+    "battleship-multiplayer@narrow": "2026-11-03",
+    "four-tails@phone": "2026-11-03",
+    "four-tails@narrow": "2026-11-03",
+    "moon-garden@phone": "2026-11-03",
+    "moon-garden@narrow": "2026-11-03"
   },
   "states": {
     "index@phone": {
@@ -2690,6 +2694,180 @@
         "Join Room"
       ],
       "fixedPrimary": []
+    },
+    "four-tails@phone": {
+      "interactive": [
+        "Back to Fox Arcade",
+        "Clear selection",
+        "Submit group",
+        "Tile BLENDER",
+        "Tile BOILED",
+        "Tile EGG",
+        "Tile FRIDGE",
+        "Tile FRIED",
+        "Tile HONEY",
+        "Tile KETTLE",
+        "Tile LEMON",
+        "Tile MILK",
+        "Tile PAPER",
+        "Tile POACHED",
+        "Tile SCRAMBLED",
+        "Tile SUCTION",
+        "Tile SUGAR",
+        "Tile TOASTER",
+        "Tile WORLD"
+      ],
+      "labeled": [
+        "Back to Fox Arcade",
+        "Clear selection",
+        "Submit group",
+        "Tile BLENDER",
+        "Tile BOILED",
+        "Tile EGG",
+        "Tile FRIDGE",
+        "Tile FRIED",
+        "Tile HONEY",
+        "Tile KETTLE",
+        "Tile LEMON",
+        "Tile MILK",
+        "Tile PAPER",
+        "Tile POACHED",
+        "Tile SCRAMBLED",
+        "Tile SUCTION",
+        "Tile SUGAR",
+        "Tile TOASTER",
+        "Tile WORLD"
+      ],
+      "fixedPrimary": [
+        "four-tails-clear",
+        "four-tails-new",
+        "four-tails-submit"
+      ]
+    },
+    "four-tails@narrow": {
+      "interactive": [
+        "Back to Fox Arcade",
+        "Clear selection",
+        "Submit group",
+        "Tile BLENDER",
+        "Tile BOILED",
+        "Tile EGG",
+        "Tile FRIDGE",
+        "Tile FRIED",
+        "Tile HONEY",
+        "Tile KETTLE",
+        "Tile LEMON",
+        "Tile MILK",
+        "Tile PAPER",
+        "Tile POACHED",
+        "Tile SCRAMBLED",
+        "Tile SUCTION",
+        "Tile SUGAR",
+        "Tile TOASTER",
+        "Tile WORLD"
+      ],
+      "labeled": [
+        "Back to Fox Arcade",
+        "Clear selection",
+        "Submit group",
+        "Tile BLENDER",
+        "Tile BOILED",
+        "Tile EGG",
+        "Tile FRIDGE",
+        "Tile FRIED",
+        "Tile HONEY",
+        "Tile KETTLE",
+        "Tile LEMON",
+        "Tile MILK",
+        "Tile PAPER",
+        "Tile POACHED",
+        "Tile SCRAMBLED",
+        "Tile SUCTION",
+        "Tile SUGAR",
+        "Tile TOASTER",
+        "Tile WORLD"
+      ],
+      "fixedPrimary": [
+        "four-tails-clear",
+        "four-tails-new",
+        "four-tails-submit"
+      ]
+    },
+    "moon-garden@phone": {
+      "interactive": [
+        "Back to Fox Arcade",
+        "Look at the shelf",
+        "Look at the shrine",
+        "Plant moon lily in plot 3",
+        "Plant moon lily in plot 4",
+        "Plant moon lily in plot 5",
+        "Plant moon lily in plot 6",
+        "Read journal",
+        "Seed firefly fern",
+        "Seed moon lily, chosen",
+        "Water plot 1",
+        "Water plot 2"
+      ],
+      "labeled": [
+        "Back to Fox Arcade",
+        "Look at the shelf",
+        "Look at the shrine",
+        "Plant moon lily in plot 3",
+        "Plant moon lily in plot 4",
+        "Plant moon lily in plot 5",
+        "Plant moon lily in plot 6",
+        "Read journal",
+        "Seed firefly fern",
+        "Seed moon lily, chosen",
+        "Water plot 1",
+        "Water plot 2"
+      ],
+      "fixedPrimary": [
+        "moon-garden-plot-1",
+        "moon-garden-plot-2",
+        "moon-garden-plot-3",
+        "moon-garden-plot-4",
+        "moon-garden-plot-5",
+        "moon-garden-plot-6"
+      ]
+    },
+    "moon-garden@narrow": {
+      "interactive": [
+        "Back to Fox Arcade",
+        "Look at the shelf",
+        "Look at the shrine",
+        "Plant moon lily in plot 3",
+        "Plant moon lily in plot 4",
+        "Plant moon lily in plot 5",
+        "Plant moon lily in plot 6",
+        "Read journal",
+        "Seed firefly fern",
+        "Seed moon lily, chosen",
+        "Water plot 1",
+        "Water plot 2"
+      ],
+      "labeled": [
+        "Back to Fox Arcade",
+        "Look at the shelf",
+        "Look at the shrine",
+        "Plant moon lily in plot 3",
+        "Plant moon lily in plot 4",
+        "Plant moon lily in plot 5",
+        "Plant moon lily in plot 6",
+        "Read journal",
+        "Seed firefly fern",
+        "Seed moon lily, chosen",
+        "Water plot 1",
+        "Water plot 2"
+      ],
+      "fixedPrimary": [
+        "moon-garden-plot-1",
+        "moon-garden-plot-2",
+        "moon-garden-plot-3",
+        "moon-garden-plot-4",
+        "moon-garden-plot-5",
+        "moon-garden-plot-6"
+      ]
     }
   }
 }

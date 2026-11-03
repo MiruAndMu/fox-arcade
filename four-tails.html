@@ -1,0 +1,615 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#f4845f">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>Four Tails</title>
+<style>
+/* HB-001: contain accidental native pull-to-refresh; normal scrolling remains. */
+html, body { overscroll-behavior-y: contain; }
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+    --bg: #1a1a2e; --card: #16213e; --edge: #0f3460; --fox: #f4845f;
+    --accent: #e94560; --gold: #ffd700; --cream: #fff4e8; --muted: #8aa0b6;
+    --l1: #e6b84f; --l2: #f4845f; --l3: #e9607e; --l4: #8f7bf0;
+}
+body {
+    background: radial-gradient(ellipse at 50% -10%, #23254a 0%, var(--bg) 55%) fixed, var(--bg);
+    color: #eee;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 96px; /* room above the fixed dock */
+}
+.nav { padding: 10px 12px 0; width: 100%; max-width: 480px; }
+.nav a { color: var(--fox); text-decoration: none; font-size: 14px; }
+.nav a::before { content: '\2190  '; }
+.nav a:hover { color: #ffa07a; text-shadow: 0 0 8px #f4845f88; }
+
+.head { display: flex; align-items: center; gap: 10px; margin: 2px 0 0; }
+.kitsune { width: 54px; height: 44px; flex: none; }
+.kitsune .tail { transform-origin: 30px 34px; animation: swish 5s ease-in-out infinite; }
+.kitsune .tail:nth-of-type(2) { animation-delay: .4s; }
+.kitsune .tail:nth-of-type(3) { animation-delay: .8s; }
+.kitsune .tail:nth-of-type(4) { animation-delay: 1.2s; }
+@keyframes swish { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(4deg); } }
+h1 {
+    color: var(--fox);
+    font-size: 26px;
+    letter-spacing: 3px;
+    text-shadow: 0 0 18px rgba(244,132,95,0.45);
+}
+.puzzle-line { color: var(--muted); font-size: 12px; margin: 2px 12px 6px; text-align: center; letter-spacing: .5px; }
+
+.status {
+    width: min(94vw, 460px);
+    min-height: 54px;
+    padding: 8px 12px;
+    border: 1px solid rgba(244,132,95,0.35);
+    border-radius: 10px;
+    background: rgba(15, 52, 96, 0.35);
+    color: var(--cream);
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+}
+.status.good { border-color: rgba(230,184,79,0.8); box-shadow: 0 0 14px rgba(230,184,79,0.18); }
+.status.near { border-color: rgba(233,96,126,0.8); }
+
+.meter { display: flex; gap: 6px; justify-content: center; margin: 7px 0 2px; height: 14px; }
+.meter span { width: 22px; height: 10px; border-radius: 10px 10px 10px 2px; background: var(--fox); opacity: .9; }
+.meter span.spent { background: #2b3550; opacity: .6; }
+
+.board { width: min(94vw, 460px); margin: 8px 0 4px; display: flex; flex-direction: column; gap: 6px; }
+.found {
+    border-radius: 10px;
+    padding: 8px 10px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.35;
+    color: #1a1a2e;
+    font-weight: bold;
+    animation: settle .35s ease-out;
+}
+.found .cat { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; opacity: .85; }
+.found.l1 { background: linear-gradient(135deg, #f3cf72, var(--l1)); }
+.found.l2 { background: linear-gradient(135deg, #f8a283, var(--l2)); }
+.found.l3 { background: linear-gradient(135deg, #f28aa0, var(--l3)); }
+.found.l4 { background: linear-gradient(135deg, #b0a2f7, var(--l4)); }
+.found.revealed { filter: saturate(.55); outline: 1px dashed rgba(255,255,255,.45); outline-offset: -4px; }
+@keyframes settle { from { transform: scale(.96); opacity: .4; } to { transform: scale(1); opacity: 1; } }
+
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tile {
+    min-height: 54px;
+    padding: 4px 2px;
+    border: 1px solid var(--edge);
+    border-radius: 10px;
+    background: linear-gradient(160deg, #1c2b4f 0%, var(--card) 100%);
+    color: var(--cream);
+    font-family: inherit;
+    font-weight: bold;
+    font-size: clamp(10px, 3.2vw, 14px);
+    letter-spacing: .3px;
+    line-height: 1.15;
+    word-break: break-word;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.05);
+    transition: transform .1s, background .2s, color .2s, box-shadow .2s;
+}
+.tile:active { transform: scale(.95); }
+.tile.selected {
+    background: linear-gradient(160deg, #ffb08f 0%, var(--fox) 100%);
+    color: #1a1a2e;
+    border-color: #ffd2bf;
+    box-shadow: 0 0 12px rgba(244,132,95,.45);
+}
+
+.notes { width: min(94vw, 460px); margin: 8px 0 0; font-size: 11px; color: var(--muted); line-height: 1.5; text-align: center; }
+.notes p + p { margin-top: 5px; }
+.notes .stats { color: #c9b8a6; }
+
+.dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    display: flex; gap: 10px; justify-content: center;
+    padding: 12px 12px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(26,26,46,0.98) 70%, rgba(26,26,46,0));
+}
+.dock button {
+    flex: 1; max-width: 220px; min-height: 52px;
+    border-radius: 14px; border: 1px solid rgba(244,132,95,.5);
+    font-family: inherit; font-size: 15px; font-weight: bold; letter-spacing: .5px;
+    cursor: pointer;
+}
+.dock .primary { background: linear-gradient(135deg, var(--fox), var(--accent)); color: #fff8f0; box-shadow: 0 4px 16px rgba(244,132,95,.3); }
+.dock .secondary { background: #16213e; color: var(--fox); }
+.dock button[hidden] { display: none; }
+
+footer { margin: 18px 0 4px; color: #3a3a5a; font-size: 11px; letter-spacing: 1.5px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .kitsune .tail, .found { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="nav"><a href="index.html" aria-label="Back to Fox Arcade">Back to Arcade</a></div>
+
+<div class="head">
+    <svg class="kitsune" viewBox="0 0 60 48" aria-hidden="true">
+        <g fill="#f4845f">
+            <path class="tail" d="M30 34 C14 34 4 22 6 8 C12 18 20 24 30 28 Z"/>
+            <path class="tail" d="M30 34 C18 30 12 16 18 3 C21 15 25 22 31 27 Z"/>
+            <path class="tail" d="M30 34 C42 30 48 16 42 3 C39 15 35 22 29 27 Z"/>
+            <path class="tail" d="M30 34 C46 34 56 22 54 8 C48 18 40 24 30 28 Z"/>
+        </g>
+        <g fill="#fff4e8"><circle cx="6.5" cy="9" r="2.4"/><circle cx="18" cy="4" r="2.4"/><circle cx="42" cy="4" r="2.4"/><circle cx="53.5" cy="9" r="2.4"/></g>
+        <path d="M21 30 L24 21 L28 27 L32 27 L36 21 L39 30 L30 42 Z" fill="#f4845f" stroke="#1a1a2e" stroke-width=".8"/>
+        <path d="M24 33 L30 42 L36 33 L30 36 Z" fill="#fff4e8"/>
+        <circle cx="27" cy="31" r="1.1" fill="#1a1a2e"/><circle cx="33" cy="31" r="1.1" fill="#1a1a2e"/>
+    </svg>
+    <h1>FOUR TAILS</h1>
+</div>
+<p class="puzzle-line" id="puzzle-line"></p>
+
+<div class="status" id="status" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="meter" id="meter" aria-hidden="true"></div>
+
+<div class="board" id="board">
+    <div id="found-rows"></div>
+    <div class="tiles" id="tiles"></div>
+</div>
+
+<div class="notes" id="notes">
+    <p id="tried"></p>
+    <p id="today-line"></p>
+    <p class="stats" id="stats-line"></p>
+    <p id="how-line">How to play: 16 tiles hide 4 groups of 4. Tap 4 tiles that belong together, then Submit group. You can make 4 mistakes. Progress saves after every tap.</p>
+</div>
+
+<footer>built with love by cow &amp; fox</footer>
+
+<div class="dock" id="dock">
+    <button type="button" class="primary" id="submit-btn" data-fixed-primary="four-tails-submit" aria-label="Submit group" onclick="submitGroup()">Submit group</button>
+    <button type="button" class="secondary" id="clear-btn" data-fixed-primary="four-tails-clear" aria-label="Clear selection" onclick="clearSelection()">Clear selection</button>
+    <button type="button" class="primary" id="new-btn" data-fixed-primary="four-tails-new" aria-label="New puzzle" onclick="newPuzzle()" hidden>New puzzle</button>
+</div>
+
+<!-- Hand-made puzzles. Rules (tests/test_four_tails_puzzles.py): 4 groups x 4 words,
+     levels 1-4, and no tile word may equal or be a prefix of another on its board. -->
+<script type="application/json" id="four-tails-puzzles">
+[
+ {"id": 1, "title": "Kettle On", "groups": [{"name": "added to a cup of tea", "level": 1, "words": ["MILK", "SUGAR", "HONEY", "LEMON"]}, {"name": "ways to cook an egg", "level": 2, "words": ["POACHED", "SCRAMBLED", "FRIED", "BOILED"]}, {"name": "kitchen appliances", "level": 3, "words": ["TOASTER", "BLENDER", "FRIDGE", "KETTLE"]}, {"name": "words before CUP", "level": 4, "words": ["EGG", "PAPER", "WORLD", "SUCTION"]}]},
+ {"id": 2, "title": "Lantern Path", "groups": [{"name": "kinds of tea", "level": 1, "words": ["OOLONG", "EARL GREY", "DARJEELING", "CHAMOMILE"]}, {"name": "Japanese dishes", "level": 2, "words": ["SUSHI", "TEMPURA", "TERIYAKI", "RAMEN"]}, {"name": "found at an Inari shrine", "level": 3, "words": ["TORII", "LANTERN", "BELL", "CHARM"]}, {"name": "words after HOT", "level": 4, "words": ["DOG", "PLATE", "SPRING", "HEAD"]}]},
+ {"id": 3, "title": "Bakery Dawn", "groups": [{"name": "kinds of bread", "level": 1, "words": ["BAGUETTE", "BRIOCHE", "CIABATTA", "SOURDOUGH"]}, {"name": "kitchen utensils", "level": 2, "words": ["LADLE", "SPATULA", "TONGS", "PEELER"]}, {"name": "baking verbs", "level": 3, "words": ["KNEAD", "SIFT", "FOLD", "GLAZE"]}, {"name": "words before CAKE", "level": 4, "words": ["FISH", "SPONGE", "SHORT", "CHEESE"]}]},
+ {"id": 4, "title": "Herb Garden", "groups": [{"name": "root vegetables", "level": 1, "words": ["CARROT", "PARSNIP", "TURNIP", "RADISH"]}, {"name": "herbs", "level": 2, "words": ["BASIL", "PARSLEY", "ROSEMARY", "OREGANO"]}, {"name": "spices", "level": 3, "words": ["CINNAMON", "NUTMEG", "CUMIN", "PAPRIKA"]}, {"name": "homophones of foods", "level": 4, "words": ["TIME", "LEAK", "SERIAL", "MOOSE"]}]},
+ {"id": 5, "title": "Forest Larder", "groups": [{"name": "nuts", "level": 1, "words": ["ALMOND", "WALNUT", "CASHEW", "PISTACHIO"]}, {"name": "mushrooms", "level": 2, "words": ["SHIITAKE", "ENOKI", "MOREL", "PORCINI"]}, {"name": "breakfast bowls", "level": 3, "words": ["MUESLI", "GRANOLA", "PORRIDGE", "BRAN"]}, {"name": "hides a baby animal", "level": 4, "words": ["KITCHEN", "CUBE", "PUPPET", "KIDNEY"]}]},
+ {"id": 6, "title": "Blanket Fort", "groups": [{"name": "bedding", "level": 1, "words": ["DUVET", "QUILT", "PILLOW", "SHEET"]}, {"name": "places to sit", "level": 2, "words": ["ARMCHAIR", "STOOL", "SETTEE", "LOVESEAT"]}, {"name": "fireplace parts", "level": 3, "words": ["HEARTH", "MANTEL", "GRATE", "CHIMNEY"]}, {"name": "words after BUTTER", "level": 4, "words": ["CUP", "MILK", "NUT", "FINGERS"]}]},
+ {"id": 7, "title": "Sweet Tooth", "groups": [{"name": "sweet shop treats", "level": 1, "words": ["TOFFEE", "FUDGE", "NOUGAT", "MARZIPAN"]}, {"name": "desserts", "level": 2, "words": ["TIRAMISU", "MOUSSE", "SORBET", "PAVLOVA"]}, {"name": "tiny amounts in a recipe", "level": 3, "words": ["PINCH", "DASH", "SPLASH", "DAB"]}, {"name": "words before BAR", "level": 4, "words": ["CROW", "SAND", "SNACK", "SALAD"]}]},
+ {"id": 8, "title": "Soup Night", "groups": [{"name": "soups", "level": 1, "words": ["MINESTRONE", "GAZPACHO", "CHOWDER", "BORSCHT"]}, {"name": "pots and pans", "level": 2, "words": ["WOK", "SKILLET", "SAUCEPAN", "GRIDDLE"]}, {"name": "ways to cut food", "level": 3, "words": ["DICE", "SLICE", "MINCE", "CHOP"]}, {"name": "words before SPOON", "level": 4, "words": ["TEA", "TABLE", "WOODEN", "SILVER"]}]},
+ {"id": 9, "title": "Noodle Bar", "groups": [{"name": "pasta shapes", "level": 1, "words": ["PENNE", "FUSILLI", "FARFALLE", "RIGATONI"]}, {"name": "bowls of noodles", "level": 2, "words": ["RAMEN", "UDON", "SOBA", "PHO"]}, {"name": "dumplings and buns", "level": 3, "words": ["GYOZA", "WONTON", "PIEROGI", "BAO"]}, {"name": "hides something you cook in", "level": 4, "words": ["PANDA", "POTATO", "AWOKEN", "WOVEN"]}]},
+ {"id": 10, "title": "Cheese Plate", "groups": [{"name": "cheeses", "level": 1, "words": ["BRIE", "FETA", "GOUDA", "STILTON"]}, {"name": "tropical fruits", "level": 2, "words": ["MANGO", "PAPAYA", "GUAVA", "LYCHEE"]}, {"name": "describing a cheese", "level": 3, "words": ["MILD", "MATURE", "SHARP", "CREAMY"]}, {"name": "words after CHEESE", "level": 4, "words": ["CLOTH", "BOARD", "BURGER", "SAUCE"]}]},
+ {"id": 11, "title": "Fox Lore", "groups": [{"name": "kinds of fox", "level": 1, "words": ["ARCTIC", "FENNEC", "RED", "SILVER"]}, {"name": "fox vocabulary", "level": 2, "words": ["VIXEN", "CUB", "SKULK", "BRUSH"]}, {"name": "little folk of folklore", "level": 3, "words": ["BROWNIE", "PIXIE", "ELF", "GNOME"]}, {"name": "join to FOX for one word", "level": 4, "words": ["GLOVE", "TROT", "FIRE", "HOLE"]}]},
+ {"id": 12, "title": "Market Day", "groups": [{"name": "citrus fruits", "level": 1, "words": ["LIME", "GRAPEFRUIT", "KUMQUAT", "TANGERINE"]}, {"name": "fruits with a stone", "level": 2, "words": ["APRICOT", "CHERRY", "NECTARINE", "MANGO"]}, {"name": "jars of preserves", "level": 3, "words": ["MARMALADE", "CHUTNEY", "COMPOTE", "CURD"]}, {"name": "a fruit plus one letter", "level": 4, "words": ["PEARL", "PLUME", "SLIME", "PEACHY"]}]},
+ {"id": 13, "title": "Slow Sunday", "groups": [{"name": "meals of the day", "level": 1, "words": ["BRUNCH", "LUNCH", "SUPPER", "DINNER"]}, {"name": "egg dishes", "level": 2, "words": ["OMELETTE", "FRITTATA", "SOUFFLE", "SHAKSHUKA"]}, {"name": "flaky pastries", "level": 3, "words": ["CROISSANT", "DANISH", "STRUDEL", "TURNOVER"]}, {"name": "words before BREAD", "level": 4, "words": ["GINGER", "CORN", "FLAT", "BANANA"]}]},
+ {"id": 14, "title": "Sushi Counter", "groups": [{"name": "kinds of rice", "level": 1, "words": ["BASMATI", "JASMINE", "ARBORIO", "WILD"]}, {"name": "Asian sauces", "level": 2, "words": ["HOISIN", "TERIYAKI", "SRIRACHA", "SOY SAUCE"]}, {"name": "kinds of sushi", "level": 3, "words": ["NIGIRI", "MAKI", "TEMAKI", "INARI"]}, {"name": "words before ROLL", "level": 4, "words": ["SPRING", "BREAD", "SAUSAGE", "DRUM"]}]},
+ {"id": 15, "title": "Brewing Time", "groups": [{"name": "herbal teas", "level": 1, "words": ["PEPPERMINT", "ROOIBOS", "NETTLE", "LEMONGRASS"]}, {"name": "verbs for making tea", "level": 2, "words": ["BREW", "STEEP", "POUR", "STIR"]}, {"name": "Italian treats", "level": 3, "words": ["BISCOTTI", "CANNOLI", "GELATO", "PANETTONE"]}, {"name": "words before POT", "level": 4, "words": ["CRACK", "CHIMNEY", "MELTING", "STOCK"]}]},
+ {"id": 16, "title": "Hearthside", "groups": [{"name": "words for a nap", "level": 1, "words": ["DOZE", "SNOOZE", "SIESTA", "CATNAP"]}, {"name": "winter woollies", "level": 2, "words": ["SCARF", "MITTENS", "CARDIGAN", "BEANIE"]}, {"name": "candle words", "level": 3, "words": ["WICK", "WAX", "FLAME", "TAPER"]}, {"name": "hides a body part", "level": 4, "words": ["SHINY", "HEARTH", "BROWNIE", "CHINA"]}]},
+ {"id": 17, "title": "Orchard Walk", "groups": [{"name": "orchard fruits", "level": 1, "words": ["APPLE", "PEAR", "CHERRY", "QUINCE"]}, {"name": "parts of an apple", "level": 2, "words": ["CORE", "PIP", "STALK", "SKIN"]}, {"name": "dried fruits", "level": 3, "words": ["RAISIN", "SULTANA", "CURRANT", "CRANBERRY"]}, {"name": "add BERRY to make a fruit", "level": 4, "words": ["GOOSE", "ELDER", "STRAW", "BLUE"]}]},
+ {"id": 18, "title": "Pantry Peek", "groups": [{"name": "leafy greens", "level": 1, "words": ["LETTUCE", "SPINACH", "KALE", "CHARD"]}, {"name": "cooking methods", "level": 2, "words": ["BRAISE", "POACH", "ROAST", "SIMMER"]}, {"name": "pancakes around the world", "level": 3, "words": ["CREPE", "BLINI", "DOSA", "LATKE"]}, {"name": "hides an animal", "level": 4, "words": ["GRAPE", "CARAMEL", "BEETROOT", "PANTRY"]}]},
+ {"id": 19, "title": "Tanuki Tea", "groups": [{"name": "hot drinks", "level": 1, "words": ["COCOA", "CHAI", "LATTE", "MOCHA"]}, {"name": "rooms in a house", "level": 2, "words": ["ATTIC", "CELLAR", "PANTRY", "STUDY"]}, {"name": "creatures of Japanese folklore", "level": 3, "words": ["TANUKI", "KAPPA", "KODAMA", "KITSUNE"]}, {"name": "lose the first letter for a new word", "level": 4, "words": ["CLOVE", "WHEAT", "OLIVE", "SCONE"]}]},
+ {"id": 20, "title": "Foraging Fox", "groups": [{"name": "squash family", "level": 1, "words": ["PUMPKIN", "MARROW", "GOURD", "BUTTERNUT"]}, {"name": "chocolate words", "level": 2, "words": ["CACAO", "GANACHE", "TRUFFLE", "PRALINE"]}, {"name": "ways a fox moves", "level": 3, "words": ["POUNCE", "PROWL", "SLINK", "TROT"]}, {"name": "add NUT to make a word", "level": 4, "words": ["HAZEL", "CHEST", "DOUGH", "WING"]}]},
+ {"id": 21, "title": "Snug Sundae", "groups": [{"name": "pie fillings", "level": 1, "words": ["APPLE", "PECAN", "PUMPKIN", "RHUBARB"]}, {"name": "ice cream parlour words", "level": 2, "words": ["SUNDAE", "CONE", "SCOOP", "SPRINKLES"]}, {"name": "cosy words", "level": 3, "words": ["SNUG", "TOASTY", "COMFY", "WARM"]}, {"name": "words after TEA", "level": 4, "words": ["TOWEL", "LEAF", "LIGHT", "PARTY"]}]},
+ {"id": 22, "title": "Fiesta Fox", "groups": [{"name": "Mexican dishes", "level": 1, "words": ["TACO", "BURRITO", "NACHOS", "ENCHILADA"]}, {"name": "plant milks", "level": 2, "words": ["OAT", "SOY", "ALMOND", "COCONUT"]}, {"name": "parts of a fox", "level": 3, "words": ["MUZZLE", "WHISKERS", "PAWS", "SNOUT"]}, {"name": "words after PEPPER", "level": 4, "words": ["MINT", "CORN", "POT", "MILL"]}]},
+ {"id": 23, "title": "Trattoria", "groups": [{"name": "Italian dishes", "level": 1, "words": ["RISOTTO", "LASAGNE", "GNOCCHI", "POLENTA"]}, {"name": "pizza toppings", "level": 2, "words": ["MUSHROOM", "PINEAPPLE", "OLIVE", "HAM"]}, {"name": "sauces and condiments", "level": 3, "words": ["GRAVY", "KETCHUP", "MUSTARD", "SALSA"]}, {"name": "words before STICK", "level": 4, "words": ["BREAD", "CANDLE", "MATCH", "YARD"]}]},
+ {"id": 24, "title": "Fox Den", "groups": [{"name": "rice dishes", "level": 1, "words": ["PAELLA", "BIRYANI", "PILAF", "JAMBALAYA"]}, {"name": "kitchen tools full of holes", "level": 2, "words": ["COLANDER", "SIEVE", "GRATER", "STRAINER"]}, {"name": "where a fox might rest", "level": 3, "words": ["DEN", "EARTH", "LAIR", "BURROW"]}, {"name": "words after EGG", "level": 4, "words": ["SHELL", "PLANT", "HEAD", "CUP"]}]},
+ {"id": 25, "title": "Tea Tray", "groups": [{"name": "berries", "level": 1, "words": ["RASPBERRY", "CRANBERRY", "BLACKBERRY", "MULBERRY"]}, {"name": "pieces of a tea set", "level": 2, "words": ["TEAPOT", "TEACUP", "SAUCER", "MILK JUG"]}, {"name": "little cakes", "level": 3, "words": ["MUFFIN", "CUPCAKE", "MADELEINE", "PETIT FOUR"]}, {"name": "words after SUGAR", "level": 4, "words": ["CANE", "RUSH", "COAT", "BEET"]}]},
+ {"id": 26, "title": "Hungry Fox", "groups": [{"name": "potato dishes", "level": 1, "words": ["MASH", "CHIPS", "WEDGES", "HASH BROWN"]}, {"name": "serving dishes", "level": 2, "words": ["PLATTER", "TUREEN", "GRAVY BOAT", "TRAY"]}, {"name": "eat greedily", "level": 3, "words": ["GOBBLE", "DEVOUR", "WOLF", "GORGE"]}, {"name": "words before FOOD", "level": 4, "words": ["FAST", "JUNK", "COMFORT", "BABY"]}]},
+ {"id": 27, "title": "Hide and Seek", "groups": [{"name": "fancy words for a home", "level": 1, "words": ["ABODE", "DWELLING", "HAVEN", "RESIDENCE"]}, {"name": "dairy products", "level": 2, "words": ["YOGHURT", "KEFIR", "GHEE", "CREAM"]}, {"name": "seeds we eat", "level": 3, "words": ["SESAME", "CHIA", "FLAX", "POPPY"]}, {"name": "hides a fruit", "level": 4, "words": ["FIGURE", "UPDATE", "SUBLIME", "PLUMBER"]}]},
+ {"id": 28, "title": "Mezze Night", "groups": [{"name": "Middle Eastern foods", "level": 1, "words": ["HUMMUS", "FALAFEL", "TAHINI", "BAKLAVA"]}, {"name": "flatbreads", "level": 2, "words": ["ROTI", "TORTILLA", "CHAPATI", "FOCACCIA"]}, {"name": "soft lighting", "level": 3, "words": ["NIGHTLIGHT", "LANTERN", "CANDLE", "TEALIGHT"]}, {"name": "words before DROP", "level": 4, "words": ["GUM", "LEMON", "BACK", "TEAR"]}]},
+ {"id": 29, "title": "Kitsune Kitchen", "groups": [{"name": "cooking fats", "level": 1, "words": ["BUTTER", "LARD", "GHEE", "MARGARINE"]}, {"name": "a little bite", "level": 2, "words": ["MORSEL", "NIBBLE", "CRUMB", "TASTE"]}, {"name": "in kitsune legends", "level": 3, "words": ["NINE TAILS", "FOXFIRE", "INARI", "TRICKSTER"]}, {"name": "add S in front to make a food", "level": 4, "words": ["CONE", "TEAK", "QUASH", "AGE"]}]},
+ {"id": 30, "title": "Lemon Grove", "groups": [{"name": "basic tastes", "level": 1, "words": ["SOUR", "SALTY", "BITTER", "UMAMI"]}, {"name": "food textures", "level": 2, "words": ["CRISPY", "CHEWY", "FLUFFY", "GOOEY"]}, {"name": "soft blanket fabrics", "level": 3, "words": ["FLEECE", "FLANNEL", "VELVET", "CHENILLE"]}, {"name": "words after LEMON", "level": 4, "words": ["GRASS", "CURD", "BALM", "MERINGUE"]}]},
+ {"id": 31, "title": "Woodland Picnic", "groups": [{"name": "picnic things", "level": 1, "words": ["FLASK", "BLANKET", "SANDWICH", "NAPKIN"]}, {"name": "forest floor finds", "level": 2, "words": ["ACORN", "MOSS", "FERN", "TOADSTOOL"]}, {"name": "kinds of pastry", "level": 3, "words": ["PUFF", "FILO", "CHOUX", "SHORTCRUST"]}, {"name": "words after BREAD", "level": 4, "words": ["CRUMB", "WINNER", "BOARD", "BIN"]}]},
+ {"id": 32, "title": "Takeaway Night", "groups": [{"name": "onion family", "level": 1, "words": ["ONION", "LEEK", "GARLIC", "SHALLOT"]}, {"name": "Chinese takeaway dishes", "level": 2, "words": ["CHOW MEIN", "DIM SUM", "CHOP SUEY", "FRIED RICE"]}, {"name": "things you crack", "level": 3, "words": ["EGG", "JOKE", "CODE", "SMILE"]}, {"name": "words before BEAN", "level": 4, "words": ["JELLY", "BROAD", "RUNNER", "STRING"]}]},
+ {"id": 33, "title": "Moonrise", "groups": [{"name": "kinds of wetland", "level": 1, "words": ["MARSH", "SWAMP", "BOG", "FEN"]}, {"name": "words for phases of the moon", "level": 2, "words": ["CRESCENT", "GIBBOUS", "WAXING", "WANING"]}, {"name": "kinds of cloud", "level": 3, "words": ["CUMULUS", "CIRRUS", "STRATUS", "NIMBUS"]}, {"name": "rhymes with MOON", "level": 4, "words": ["MONSOON", "RACCOON", "COCOON", "MAROON"]}]},
+ {"id": 34, "title": "Woodland Walk", "groups": [{"name": "woodland mammals", "level": 1, "words": ["BADGER", "SQUIRREL", "HEDGEHOG", "DEER"]}, {"name": "parts of a tree", "level": 2, "words": ["BARK", "TRUNK", "TWIG", "BOUGH"]}, {"name": "homes of wild animals", "level": 3, "words": ["SETT", "DREY", "BURROW", "WARREN"]}, {"name": "flowers hiding an animal", "level": 4, "words": ["FOXGLOVE", "COWSLIP", "DANDELION", "LARKSPUR"]}]},
+ {"id": 35, "title": "Garden Gate", "groups": [{"name": "tools in the garden shed", "level": 1, "words": ["RAKE", "HOE", "SPADE", "SHEARS"]}, {"name": "spring bulbs", "level": 2, "words": ["TULIP", "DAFFODIL", "CROCUS", "HYACINTH"]}, {"name": "parts of a flower", "level": 3, "words": ["PETAL", "SEPAL", "STAMEN", "PISTIL"]}, {"name": "words before BELL", "level": 4, "words": ["BLUE", "HARE", "DOOR", "COW"]}]},
+ {"id": 36, "title": "Starlit Sky", "groups": [{"name": "constellations", "level": 1, "words": ["ORION", "PEGASUS", "ANDROMEDA", "CASSIOPEIA"]}, {"name": "ways light can shine", "level": 2, "words": ["TWINKLE", "SHIMMER", "GLIMMER", "GLINT"]}, {"name": "words for dusk", "level": 3, "words": ["TWILIGHT", "NIGHTFALL", "SUNSET", "GLOAMING"]}, {"name": "words before STAR", "level": 4, "words": ["NORTH", "SHOOTING", "MORNING", "FALLING"]}]},
+ {"id": 37, "title": "Rock Pool", "groups": [{"name": "shades of blue", "level": 1, "words": ["AZURE", "NAVY", "COBALT", "SAPPHIRE"]}, {"name": "rock pool creatures", "level": 2, "words": ["LIMPET", "ANEMONE", "BARNACLE", "SHRIMP"]}, {"name": "words for a wave", "level": 3, "words": ["BREAKER", "ROLLER", "BILLOW", "RIPPLE"]}, {"name": "each hides a fish", "level": 4, "words": ["CARPET", "SPIKE", "FORTUNATE", "CONSOLE"]}]},
+ {"id": 38, "title": "Autumn Leaves", "groups": [{"name": "broadleaf trees", "level": 1, "words": ["OAK", "MAPLE", "BIRCH", "BEECH"]}, {"name": "warm autumn shades", "level": 2, "words": ["RUSSET", "AMBER", "OCHRE", "BRONZE"]}, {"name": "fungi of the forest", "level": 3, "words": ["PUFFBALL", "MOREL", "TRUFFLE", "TOADSTOOL"]}, {"name": "sounds like a kind of weather", "level": 4, "words": ["REIGN", "MISSED", "DUE", "HALE"]}]},
+ {"id": 39, "title": "Birdsong", "groups": [{"name": "garden birds", "level": 1, "words": ["ROBIN", "WREN", "SPARROW", "THRUSH"]}, {"name": "bird sounds", "level": 2, "words": ["CHIRP", "TWEET", "HOOT", "WARBLE"]}, {"name": "birds that cannot fly", "level": 3, "words": ["PENGUIN", "OSTRICH", "EMU", "KIWI"]}, {"name": "add a letter in front to make a bird", "level": 4, "words": ["ARK", "ROW", "WAN", "INCH"]}]},
+ {"id": 40, "title": "Northern Lights", "groups": [{"name": "animals of the Arctic", "level": 1, "words": ["WALRUS", "NARWHAL", "REINDEER", "POLAR BEAR"]}, {"name": "sights in the night sky", "level": 2, "words": ["COMET", "METEOR", "AURORA", "GALAXY"]}, {"name": "forms of ice", "level": 3, "words": ["FLOE", "ICEBERG", "GLACIER", "ICICLE"]}, {"name": "words after SNOW", "level": 4, "words": ["BALL", "SHOE", "DROP", "MAN"]}]},
+ {"id": 41, "title": "Meadow", "groups": [{"name": "wildflowers", "level": 1, "words": ["BUTTERCUP", "DAISY", "POPPY", "CORNFLOWER"]}, {"name": "familiar insects", "level": 2, "words": ["CRICKET", "WASP", "LADYBIRD", "CICADA"]}, {"name": "grasslands of the world", "level": 3, "words": ["PRAIRIE", "STEPPE", "SAVANNA", "PAMPAS"]}, {"name": "each hides an insect", "level": 4, "words": ["SIGNATURE", "SMOTHER", "ELEGANT", "BLOUSE"]}]},
+ {"id": 42, "title": "Riverbank", "groups": [{"name": "rivers of the world", "level": 1, "words": ["NILE", "DANUBE", "THAMES", "GANGES"]}, {"name": "riverbank animals", "level": 2, "words": ["OTTER", "KINGFISHER", "WATER VOLE", "BEAVER"]}, {"name": "parts of a river", "level": 3, "words": ["SOURCE", "MOUTH", "MEANDER", "ESTUARY"]}, {"name": "sounds like a letter", "level": 4, "words": ["BEE", "JAY", "EWE", "SEA"]}]},
+ {"id": 43, "title": "Paintbox", "groups": [{"name": "colours of the rainbow", "level": 1, "words": ["ORANGE", "YELLOW", "INDIGO", "VIOLET"]}, {"name": "shades of green", "level": 2, "words": ["EMERALD", "OLIVE", "SAGE", "JADE"]}, {"name": "colours named after animals", "level": 3, "words": ["FAWN", "CAMEL", "CANARY", "SALMON"]}, {"name": "each hides a colour", "level": 4, "words": ["STEAL", "CHAMBER", "TRUST", "HUNDRED"]}]},
+ {"id": 44, "title": "Deep Blue", "groups": [{"name": "sea mammals", "level": 1, "words": ["DOLPHIN", "SEAL", "MANATEE", "PORPOISE"]}, {"name": "oceans of the world", "level": 2, "words": ["PACIFIC", "ATLANTIC", "INDIAN", "ARCTIC"]}, {"name": "kinds of shark", "level": 3, "words": ["HAMMERHEAD", "NURSE", "TIGER", "BASKING"]}, {"name": "words after SEA", "level": 4, "words": ["HORSE", "LION", "SLUG", "SNAKE"]}]},
+ {"id": 45, "title": "Spring Rain", "groups": [{"name": "kinds of wind", "level": 1, "words": ["BREEZE", "GALE", "GUST", "ZEPHYR"]}, {"name": "words for heavy or light rain", "level": 2, "words": ["DRIZZLE", "DOWNPOUR", "DELUGE", "CLOUDBURST"]}, {"name": "amphibians", "level": 3, "words": ["FROG", "TOAD", "NEWT", "SALAMANDER"]}, {"name": "words after RAIN", "level": 4, "words": ["BOW", "COAT", "FOREST", "DROP"]}]},
+ {"id": 46, "title": "Mountain Path", "groups": [{"name": "mountain ranges", "level": 1, "words": ["ANDES", "ROCKIES", "URALS", "HIMALAYAS"]}, {"name": "mountain features", "level": 2, "words": ["SUMMIT", "SLOPE", "PASS", "CREST"]}, {"name": "animals of the high mountains", "level": 3, "words": ["YAK", "IBEX", "LLAMA", "MARMOT"]}, {"name": "each hides a hill or peak", "level": 4, "words": ["SPEAK", "AMOUNT", "CHILL", "BRIDGE"]}]},
+ {"id": 47, "title": "Owl Hour", "groups": [{"name": "animals active at night", "level": 1, "words": ["BAT", "MOTH", "FIREFLY", "OWL"]}, {"name": "very dark shades", "level": 2, "words": ["EBONY", "JET", "ONYX", "INK"]}, {"name": "words before OWL", "level": 3, "words": ["BARN", "SNOWY", "TAWNY", "EAGLE"]}, {"name": "rhymes with NIGHT", "level": 4, "words": ["KITE", "MITE", "WHITE", "HEIGHT"]}]},
+ {"id": 48, "title": "Animal Kin", "groups": [{"name": "male animals", "level": 1, "words": ["STAG", "RAM", "DRAKE", "GANDER"]}, {"name": "female animals", "level": 2, "words": ["DOE", "MARE", "SOW", "HEN"]}, {"name": "young animals", "level": 3, "words": ["CUB", "FOAL", "KID", "JOEY"]}, {"name": "sounds like a wild animal", "level": 4, "words": ["DEAR", "HAIR", "BARE", "KNEW"]}]},
+ {"id": 49, "title": "Stone Garden", "groups": [{"name": "pond plants", "level": 1, "words": ["LOTUS", "REED", "BULRUSH", "DUCKWEED"]}, {"name": "stones big and small", "level": 2, "words": ["PEBBLE", "BOULDER", "GRAVEL", "COBBLE"]}, {"name": "garden structures", "level": 3, "words": ["GAZEBO", "PERGOLA", "TRELLIS", "GREENHOUSE"]}, {"name": "sounds like two letters", "level": 4, "words": ["IVY", "ENVY", "EMPTY", "DECAY"]}]},
+ {"id": 50, "title": "Honeybee", "groups": [{"name": "creatures that sting", "level": 1, "words": ["WASP", "HORNET", "JELLYFISH", "STINGRAY"]}, {"name": "climbing plants", "level": 2, "words": ["WISTERIA", "CLEMATIS", "JASMINE", "VINE"]}, {"name": "parts of an insect", "level": 3, "words": ["ANTENNA", "THORAX", "ABDOMEN", "WING"]}, {"name": "words after HONEY", "level": 4, "words": ["MOON", "SUCKLE", "COMB", "DEW"]}]},
+ {"id": 51, "title": "Seaside", "groups": [{"name": "seabirds", "level": 1, "words": ["GULL", "PUFFIN", "ALBATROSS", "GANNET"]}, {"name": "coastal landforms", "level": 2, "words": ["COVE", "CAPE", "CLIFF", "BAY"]}, {"name": "colours that name a sea", "level": 3, "words": ["RED", "BLACK", "WHITE", "YELLOW"]}, {"name": "sounds like a sea creature", "level": 4, "words": ["MUSCLE", "WAIL", "SOUL", "CHORAL"]}]},
+ {"id": 52, "title": "Forest Floor", "groups": [{"name": "evergreen trees", "level": 1, "words": ["PINE", "SPRUCE", "FIR", "CEDAR"]}, {"name": "words for a group of trees", "level": 2, "words": ["GROVE", "COPSE", "ORCHARD", "WOODLAND"]}, {"name": "mushroom anatomy", "level": 3, "words": ["CAP", "GILLS", "STALK", "SPORES"]}, {"name": "drop the first letter to find a tree", "level": 4, "words": ["SOAK", "HELM", "SLIME", "CASH"]}]},
+ {"id": 53, "title": "Desert Sun", "groups": [{"name": "birds of prey", "level": 1, "words": ["HAWK", "EAGLE", "FALCON", "OSPREY"]}, {"name": "great deserts", "level": 2, "words": ["SAHARA", "GOBI", "KALAHARI", "ARABIAN"]}, {"name": "desert plants", "level": 3, "words": ["CACTUS", "ALOE", "YUCCA", "TUMBLEWEED"]}, {"name": "words after SUN", "level": 4, "words": ["DIAL", "BURN", "SPOT", "FLOWER"]}]},
+ {"id": 54, "title": "Before Dawn", "groups": [{"name": "times of day", "level": 1, "words": ["DAWN", "NOON", "DUSK", "MIDNIGHT"]}, {"name": "shades of purple", "level": 2, "words": ["LILAC", "LAVENDER", "MAUVE", "AMETHYST"]}, {"name": "words after MOON", "level": 3, "words": ["STONE", "WALK", "STRUCK", "BEAM"]}, {"name": "bright stars", "level": 4, "words": ["SIRIUS", "POLARIS", "VEGA", "BETELGEUSE"]}]},
+ {"id": 55, "title": "Wild Ones", "groups": [{"name": "big cats", "level": 1, "words": ["LION", "TIGER", "LEOPARD", "CHEETAH"]}, {"name": "marsupials", "level": 2, "words": ["KANGAROO", "KOALA", "WALLABY", "POSSUM"]}, {"name": "collective nouns for animals", "level": 3, "words": ["PRIDE", "POD", "GAGGLE", "TROOP"]}, {"name": "each hides a mammal", "level": 4, "words": ["SCATTER", "PIGMENT", "BEARD", "MILLION"]}]},
+ {"id": 56, "title": "Rainy Window", "groups": [{"name": "kinds of storm", "level": 1, "words": ["HURRICANE", "TORNADO", "TYPHOON", "BLIZZARD"]}, {"name": "words for a grey day", "level": 2, "words": ["OVERCAST", "DULL", "GLOOMY", "DREARY"]}, {"name": "sounds of thunder", "level": 3, "words": ["RUMBLE", "CLAP", "PEAL", "BOOM"]}, {"name": "each hides a weather word", "level": 4, "words": ["CHEMIST", "REGALE", "AUGUST", "BRAIN"]}]},
+ {"id": 57, "title": "Birdwatch", "groups": [{"name": "water birds", "level": 1, "words": ["HERON", "STORK", "PELICAN", "FLAMINGO"]}, {"name": "parts of a bird", "level": 2, "words": ["BEAK", "TALON", "FEATHER", "CREST"]}, {"name": "words before BIRD", "level": 3, "words": ["BLACK", "LADY", "SONG", "HUMMING"]}, {"name": "birds that are also verbs", "level": 4, "words": ["SWALLOW", "PARROT", "QUAIL", "GROUSE"]}]},
+ {"id": 58, "title": "Quiet Valley", "groups": [{"name": "trees that are also first names", "level": 1, "words": ["HAZEL", "ROWAN", "WILLOW", "HOLLY"]}, {"name": "words for a valley", "level": 2, "words": ["GLEN", "VALE", "RAVINE", "GORGE"]}, {"name": "kinds of rock", "level": 3, "words": ["GRANITE", "MARBLE", "SLATE", "CHALK"]}, {"name": "rhymes with OWL", "level": 4, "words": ["TOWEL", "VOWEL", "TROWEL", "GROWL"]}]},
+ {"id": 59, "title": "Coral Reef", "groups": [{"name": "kinds of whale", "level": 1, "words": ["ORCA", "BELUGA", "HUMPBACK", "NARWHAL"]}, {"name": "creatures with tentacles", "level": 2, "words": ["OCTOPUS", "SQUID", "CUTTLEFISH", "ANEMONE"]}, {"name": "shades of pink", "level": 3, "words": ["BLUSH", "FUCHSIA", "CERISE", "SALMON"]}, {"name": "words before FISH", "level": 4, "words": ["CAT", "DOG", "GOLD", "CLOWN"]}]},
+ {"id": 60, "title": "Small Paws", "groups": [{"name": "rodents", "level": 1, "words": ["MOUSE", "HAMSTER", "CHIPMUNK", "GERBIL"]}, {"name": "kinds of deer", "level": 2, "words": ["MOOSE", "ELK", "CARIBOU", "REINDEER"]}, {"name": "the weasel family", "level": 3, "words": ["BADGER", "FERRET", "STOAT", "WOLVERINE"]}, {"name": "anagram of a tree", "level": 4, "words": ["LAMP", "AMPLE", "RACED", "MILE"]}]},
+ {"id": 61, "title": "Blossom", "groups": [{"name": "flowers that are also names", "level": 1, "words": ["DAISY", "LILY", "IRIS", "VIOLET"]}, {"name": "flower arrangements", "level": 2, "words": ["BOUQUET", "POSY", "WREATH", "GARLAND"]}, {"name": "plants that prick or sting", "level": 3, "words": ["THISTLE", "BRAMBLE", "NETTLE", "CACTUS"]}, {"name": "sounds like a tree", "level": 4, "words": ["FUR", "BEACH", "YOU", "PAIR"]}]},
+ {"id": 62, "title": "Wingbeats", "groups": [{"name": "words from a butterfly life cycle", "level": 1, "words": ["EGG", "LARVA", "PUPA", "CHRYSALIS"]}, {"name": "creepy crawlies that are not insects", "level": 2, "words": ["SPIDER", "CENTIPEDE", "WOODLOUSE", "SLUG"]}, {"name": "shades of red", "level": 3, "words": ["CRIMSON", "SCARLET", "RUBY", "VERMILION"]}, {"name": "words before FLY", "level": 4, "words": ["DRAGON", "FIRE", "HORSE", "HOUSE"]}]},
+ {"id": 63, "title": "Moon Viewing", "groups": [{"name": "shades of white", "level": 1, "words": ["IVORY", "PEARL", "ALABASTER", "LINEN"]}, {"name": "animals that hop", "level": 2, "words": ["RABBIT", "HARE", "KANGAROO", "FLEA"]}, {"name": "famous mountains", "level": 3, "words": ["EVEREST", "FUJI", "MATTERHORN", "ETNA"]}, {"name": "words before MOON", "level": 4, "words": ["HARVEST", "HALF", "BLUE", "NEW"]}]},
+ {"id": 64, "title": "Far Horizons", "groups": [{"name": "animals of the savanna", "level": 1, "words": ["ZEBRA", "GIRAFFE", "HIPPO", "RHINO"]}, {"name": "shades of grey", "level": 2, "words": ["ASH", "PEWTER", "CHARCOAL", "DOVE"]}, {"name": "trees of hot countries", "level": 3, "words": ["BAOBAB", "BANYAN", "MANGROVE", "ACACIA"]}, {"name": "each hides a bird", "level": 4, "words": ["REGRET", "LANTERN", "BROOK", "CROWN"]}]},
+ {"id": 65, "title": "Bandstand", "groups": [{"name": "brass instruments", "level": 1, "words": ["TRUMPET", "TUBA", "TROMBONE", "BUGLE"]}, {"name": "playground equipment", "level": 2, "words": ["SWING", "SLIDE", "SEESAW", "SANDBOX"]}, {"name": "things that have keys", "level": 3, "words": ["PIANO", "MAP", "TYPEWRITER", "ACCORDION"]}, {"name": "spelled the same both ways", "level": 4, "words": ["RADAR", "ROTOR", "KAYAK", "LEVEL"]}]},
+ {"id": 66, "title": "Sewing Basket", "groups": [{"name": "fabrics for sewing", "level": 1, "words": ["VELVET", "DENIM", "TWEED", "SATIN"]}, {"name": "in a sewing kit", "level": 2, "words": ["NEEDLE", "THIMBLE", "BOBBIN", "PINCUSHION"]}, {"name": "knots you can tie", "level": 3, "words": ["REEF", "BOWLINE", "GRANNY", "HALF HITCH"]}, {"name": "a body part hides inside", "level": 4, "words": ["CHARM", "ELEGANT", "ORCHESTRA", "SHIPMENT"]}]},
+ {"id": 67, "title": "Quiet Pages", "groups": [{"name": "parts of a book", "level": 1, "words": ["SPINE", "INDEX", "CHAPTER", "GLOSSARY"]}, {"name": "punctuation marks", "level": 2, "words": ["COMMA", "COLON", "HYPHEN", "BRACKET"]}, {"name": "a cozy reading nook", "level": 3, "words": ["ARMCHAIR", "CUSHION", "LAMP", "BLANKET"]}, {"name": "sound like single letters", "level": 4, "words": ["ARE", "QUEUE", "EYE", "WHY"]}]},
+ {"id": 68, "title": "Camp Orbit", "groups": [{"name": "planets of our solar system", "level": 1, "words": ["MERCURY", "VENUS", "JUPITER", "NEPTUNE"]}, {"name": "a space mission", "level": 2, "words": ["ROCKET", "ASTRONAUT", "COUNTDOWN", "LAUNCH PAD"]}, {"name": "packed for a night in the woods", "level": 3, "words": ["TENT", "COMPASS", "RUCKSACK", "HAMMOCK"]}, {"name": "words before LIGHT", "level": 4, "words": ["SPOT", "SEARCH", "HIGH", "FLOOD"]}]},
+ {"id": 69, "title": "Storybook", "groups": [{"name": "castle features", "level": 1, "words": ["MOAT", "TURRET", "DRAWBRIDGE", "DUNGEON"]}, {"name": "from the tale of cinderella", "level": 2, "words": ["SLIPPER", "PUMPKIN", "MIDNIGHT", "GODMOTHER"]}, {"name": "from goldilocks and the three bears", "level": 3, "words": ["PORRIDGE", "BOWL", "CHAIR", "BED"]}, {"name": "words before HOUSE", "level": 4, "words": ["GREEN", "LIGHT", "FARM", "GUEST"]}]},
+ {"id": 70, "title": "Chess Club", "groups": [{"name": "chess pieces", "level": 1, "words": ["KNIGHT", "BISHOP", "ROOK", "PAWN"]}, {"name": "water sports", "level": 2, "words": ["ROWING", "SAILING", "SURFING", "WATER POLO"]}, {"name": "chess terms", "level": 3, "words": ["CHECKMATE", "GAMBIT", "STALEMATE", "CASTLING"]}, {"name": "words before BOARD", "level": 4, "words": ["KEY", "CUP", "CLIP", "SKATE"]}]},
+ {"id": 71, "title": "Pattern Book", "groups": [{"name": "flat shapes", "level": 1, "words": ["CIRCLE", "HEXAGON", "OVAL", "TRIANGLE"]}, {"name": "handicrafts", "level": 2, "words": ["KNITTING", "QUILTING", "WEAVING", "POTTERY"]}, {"name": "fabric patterns", "level": 3, "words": ["TARTAN", "PAISLEY", "GINGHAM", "POLKA DOT"]}, {"name": "words before WORK", "level": 4, "words": ["CLOCK", "PATCH", "HOME", "TEAM"]}]},
+ {"id": 72, "title": "Night Train", "groups": [{"name": "kinds of train", "level": 1, "words": ["STEAM", "EXPRESS", "FREIGHT", "MONORAIL"]}, {"name": "parts of a railway", "level": 2, "words": ["TRACK", "SIGNAL", "TUNNEL", "PLATFORM"]}, {"name": "long journeys", "level": 3, "words": ["VOYAGE", "TREK", "ODYSSEY", "SAFARI"]}, {"name": "reversed they spell new words", "level": 4, "words": ["STOP", "BUS", "SPOOL", "PART"]}]},
+ {"id": 73, "title": "Easel Days", "groups": [{"name": "painting equipment", "level": 1, "words": ["EASEL", "PALETTE", "CANVAS", "BRUSH"]}, {"name": "kinds of picture", "level": 2, "words": ["PORTRAIT", "LANDSCAPE", "MURAL", "STILL LIFE"]}, {"name": "paint finishes", "level": 3, "words": ["GLOSS", "MATTE", "EGGSHELL", "SATIN"]}, {"name": "you draw them without a pencil", "level": 4, "words": ["CURTAINS", "BATH", "BREATH", "CROWD"]}]},
+ {"id": 74, "title": "Rainy Day", "groups": [{"name": "ride-on toys", "level": 1, "words": ["SCOOTER", "TRICYCLE", "SKATEBOARD", "POGO STICK"]}, {"name": "party games", "level": 2, "words": ["CHARADES", "SIMON SAYS", "SARDINES", "HOT POTATO"]}, {"name": "things with strings", "level": 3, "words": ["KITE", "PUPPET", "HARP", "APRON"]}, {"name": "words before BALL", "level": 4, "words": ["SNOW", "BEACH", "ODD", "MOTH"]}]},
+ {"id": 75, "title": "Paper Cranes", "groups": [{"name": "drawing supplies", "level": 1, "words": ["PENCIL", "CHARCOAL", "CRAYON", "PASTEL"]}, {"name": "kinds of paper", "level": 2, "words": ["TISSUE", "TRACING", "CREPE", "PARCHMENT"]}, {"name": "often folded from paper", "level": 3, "words": ["CRANE", "PLANE", "BOAT", "HAT"]}, {"name": "spelled with musical note letters", "level": 4, "words": ["BADGE", "FACADE", "BAGGAGE", "FADED"]}]},
+ {"id": 76, "title": "Sports Day", "groups": [{"name": "swimming strokes", "level": 1, "words": ["CRAWL", "BUTTERFLY", "BACKSTROKE", "DOG PADDLE"]}, {"name": "gymnastics apparatus", "level": 2, "words": ["BEAM", "VAULT", "RINGS", "TRAMPOLINE"]}, {"name": "kinds of race", "level": 3, "words": ["SACK", "RELAY", "SPRINT", "MARATHON"]}, {"name": "radio alphabet code words", "level": 4, "words": ["GOLF", "TANGO", "FOXTROT", "HOTEL"]}]},
+ {"id": 77, "title": "Cozy Cottage", "groups": [{"name": "noises an old house makes", "level": 1, "words": ["CREAK", "SQUEAK", "RATTLE", "CLANK"]}, {"name": "parts of a roof", "level": 2, "words": ["THATCH", "EAVES", "GUTTER", "RAFTER"]}, {"name": "kinds of window", "level": 3, "words": ["BAY", "SASH", "FRENCH", "PICTURE"]}, {"name": "words before ROOM", "level": 4, "words": ["MUSH", "BALL", "STORE", "ELBOW"]}]},
+ {"id": 78, "title": "Clockwork", "groups": [{"name": "units of time", "level": 1, "words": ["MINUTE", "FORTNIGHT", "CENTURY", "DECADE"]}, {"name": "sounds a clock might make", "level": 2, "words": ["TICK", "TOCK", "CHIME", "CUCKOO"]}, {"name": "parts of a clock", "level": 3, "words": ["HANDS", "FACE", "PENDULUM", "GEARS"]}, {"name": "spelled only with roman numerals", "level": 4, "words": ["VIVID", "MIMIC", "CIVIL", "MIX"]}]},
+ {"id": 79, "title": "Window Seat", "groups": [{"name": "flying machines", "level": 1, "words": ["GLIDER", "HELICOPTER", "BIPLANE", "JUMBO JET"]}, {"name": "kinds of bag", "level": 2, "words": ["SATCHEL", "SUITCASE", "BACKPACK", "HANDBAG"]}, {"name": "parts of an airport", "level": 3, "words": ["RUNWAY", "TERMINAL", "HANGAR", "LOUNGE"]}, {"name": "words before PORT", "level": 4, "words": ["PASS", "AIR", "SEA", "CAR"]}]},
+ {"id": 80, "title": "Schoolhouse", "groups": [{"name": "school subjects", "level": 1, "words": ["HISTORY", "GEOGRAPHY", "BIOLOGY", "LATIN"]}, {"name": "in a pencil case", "level": 2, "words": ["RULER", "ERASER", "SHARPENER", "PROTRACTOR"]}, {"name": "answers to arithmetic", "level": 3, "words": ["SUM", "PRODUCT", "DIFFERENCE", "QUOTIENT"]}, {"name": "add BOOK to make one word", "level": 4, "words": ["TEXT", "NOTE", "YEAR", "SCRAP"]}]},
+ {"id": 81, "title": "Folk Festival", "groups": [{"name": "plucked string instruments", "level": 1, "words": ["BANJO", "MANDOLIN", "UKULELE", "LUTE"]}, {"name": "partner dances", "level": 2, "words": ["WALTZ", "POLKA", "RUMBA", "JIVE"]}, {"name": "kinds of song", "level": 3, "words": ["LULLABY", "SHANTY", "SERENADE", "BALLAD"]}, {"name": "an instrument hides inside", "level": 4, "words": ["SHARPEN", "CONUNDRUM", "ABSOLUTE", "THORNY"]}]},
+ {"id": 82, "title": "Village Trades", "groups": [{"name": "carpentry tools", "level": 1, "words": ["HAMMER", "CHISEL", "PLANE", "SANDPAPER"]}, {"name": "circus performers", "level": 2, "words": ["ACROBAT", "JUGGLER", "CLOWN", "RINGMASTER"]}, {"name": "old trades that became surnames", "level": 3, "words": ["SMITH", "MILLER", "COOPER", "WEAVER"]}, {"name": "with a silent B", "level": 4, "words": ["CLIMB", "THUMB", "COMB", "DOUBT"]}]},
+ {"id": 83, "title": "Stargazer", "groups": [{"name": "far beyond our solar system", "level": 1, "words": ["NEBULA", "GALAXY", "BLACK HOLE", "SUPERNOVA"]}, {"name": "greek letters", "level": 2, "words": ["ALPHA", "BETA", "GAMMA", "OMEGA"]}, {"name": "things with tails", "level": 3, "words": ["COMET", "KITE", "COIN", "SHIRT"]}, {"name": "letters in alphabetical order", "level": 4, "words": ["ALMOST", "FIRST", "BEGIN", "CHINOS"]}]},
+ {"id": 84, "title": "Ship Shape", "groups": [{"name": "parts of a ship", "level": 1, "words": ["STERN", "HULL", "MAST", "RUDDER"]}, {"name": "kinds of boat", "level": 2, "words": ["GONDOLA", "DINGHY", "LINER", "CATAMARAN"]}, {"name": "things that come in pairs", "level": 3, "words": ["OARS", "SKIS", "EARRINGS", "CHOPSTICKS"]}, {"name": "hiding a kind of boat", "level": 4, "words": ["CRAFTY", "SUBJECT", "SPARKLE", "EYELINER"]}]},
+ {"id": 85, "title": "Calendar Page", "groups": [{"name": "the four seasons", "level": 1, "words": ["SPRING", "SUMMER", "AUTUMN", "WINTER"]}, {"name": "months with thirty days", "level": 2, "words": ["APRIL", "JUNE", "SEPTEMBER", "NOVEMBER"]}, {"name": "usually show a date", "level": 3, "words": ["COIN", "TICKET", "RECEIPT", "POSTMARK"]}, {"name": "words before YEAR", "level": 4, "words": ["LEAP", "LIGHT", "GAP", "NEW"]}]},
+ {"id": 86, "title": "Writing Desk", "groups": [{"name": "kinds of poem", "level": 1, "words": ["SONNET", "HAIKU", "LIMERICK", "ODE"]}, {"name": "on an old writing desk", "level": 2, "words": ["QUILL", "INKWELL", "BLOTTER", "WAX SEAL"]}, {"name": "people who write", "level": 3, "words": ["POET", "SCRIBE", "NOVELIST", "PLAYWRIGHT"]}, {"name": "words before PAPER", "level": 4, "words": ["WALL", "NEWS", "GRAPH", "WRAPPING"]}]},
+ {"id": 87, "title": "Once Upon", "groups": [{"name": "fairy tale creatures", "level": 1, "words": ["GIANT", "GOBLIN", "PIXIE", "MERMAID"]}, {"name": "fairy tale heroines", "level": 2, "words": ["RAPUNZEL", "GRETEL", "GOLDILOCKS", "CINDERELLA"]}, {"name": "magical objects in old tales", "level": 3, "words": ["BEANS", "MIRROR", "LAMP", "CARPET"]}, {"name": "a fairy tale creature hides inside", "level": 4, "words": ["SHELF", "TROLLEY", "SIMPLE", "PROGRESS"]}]},
+ {"id": 88, "title": "Measuring Tape", "groups": [{"name": "units of length", "level": 1, "words": ["INCH", "FOOT", "YARD", "MILE"]}, {"name": "units of weight", "level": 2, "words": ["OUNCE", "POUND", "STONE", "GRAM"]}, {"name": "ways to measure time", "level": 3, "words": ["SUNDIAL", "HOURGLASS", "STOPWATCH", "CALENDAR"]}, {"name": "sound like numbers", "level": 4, "words": ["WON", "TOO", "FOR", "ATE"]}]},
+ {"id": 89, "title": "Hat Stand", "groups": [{"name": "hats", "level": 1, "words": ["BERET", "BOWLER", "FEDORA", "SOMBRERO"]}, {"name": "kinds of footwear", "level": 2, "words": ["SANDAL", "CLOG", "LOAFER", "MOCCASIN"]}, {"name": "worn to bed", "level": 3, "words": ["PYJAMAS", "NIGHTGOWN", "NIGHTSHIRT", "ONESIE"]}, {"name": "starting with a silent K", "level": 4, "words": ["KNIT", "KNEE", "KNOCK", "KNIGHT"]}]},
+ {"id": 90, "title": "Living Room", "groups": [{"name": "things to sit on", "level": 1, "words": ["SOFA", "BENCH", "BEANBAG", "OTTOMAN"]}, {"name": "storage furniture", "level": 2, "words": ["WARDROBE", "DRESSER", "CABINET", "BOOKCASE"]}, {"name": "parts of a window", "level": 3, "words": ["PANE", "SILL", "LATCH", "SHUTTER"]}, {"name": "words before CASE", "level": 4, "words": ["SUIT", "PILLOW", "STAIR", "BRIEF"]}]},
+ {"id": 91, "title": "Stationery Shop", "groups": [{"name": "office stationery", "level": 1, "words": ["STAPLER", "PAPERCLIP", "HOLE PUNCH", "ENVELOPE"]}, {"name": "ways to style text", "level": 2, "words": ["BOLD", "ITALIC", "UNDERLINE", "CAPITALS"]}, {"name": "kinds of list", "level": 3, "words": ["AGENDA", "INVENTORY", "REGISTER", "CHECKLIST"]}, {"name": "typed on the top letter row", "level": 4, "words": ["PRETTY", "QUIET", "REPORTER", "PUPPETEER"]}]},
+ {"id": 92, "title": "Geometry Set", "groups": [{"name": "solid shapes", "level": 1, "words": ["CUBE", "SPHERE", "CYLINDER", "PYRAMID"]}, {"name": "kinds of angle", "level": 2, "words": ["ACUTE", "OBTUSE", "RIGHT", "REFLEX"]}, {"name": "parts of a circle", "level": 3, "words": ["RADIUS", "DIAMETER", "CHORD", "SECTOR"]}, {"name": "a number hides inside", "level": 4, "words": ["HEIGHT", "HONEST", "TENDER", "MONEY"]}]},
+ {"id": 93, "title": "Music Lesson", "groups": [{"name": "choir voices", "level": 1, "words": ["SOPRANO", "ALTO", "TENOR", "BASS"]}, {"name": "musical symbols", "level": 2, "words": ["CLEF", "SHARP", "FLAT", "REST"]}, {"name": "speeds in music", "level": 3, "words": ["ADAGIO", "ALLEGRO", "PRESTO", "ANDANTE"]}, {"name": "anagrams of one another", "level": 4, "words": ["LISTEN", "SILENT", "ENLIST", "TINSEL"]}]},
+ {"id": 94, "title": "Games Night", "groups": [{"name": "classic board games", "level": 1, "words": ["CHESS", "LUDO", "BACKGAMMON", "GO"]}, {"name": "board game bits", "level": 2, "words": ["DICE", "COUNTER", "SPINNER", "TOKEN"]}, {"name": "word puzzles", "level": 3, "words": ["CROSSWORD", "WORDSEARCH", "ANAGRAM", "RIDDLE"]}, {"name": "words before MATE", "level": 4, "words": ["CLASS", "ROOM", "PLAY", "SHIP"]}]},
+ {"id": 95, "title": "Craft Fair", "groups": [{"name": "pottery words", "level": 1, "words": ["CLAY", "KILN", "GLAZE", "WHEEL"]}, {"name": "knitting words", "level": 2, "words": ["YARN", "PURL", "STITCH", "CABLE"]}, {"name": "made from many small pieces", "level": 3, "words": ["MOSAIC", "COLLAGE", "PATCHWORK", "JIGSAW"]}, {"name": "hiding the word ART", "level": 4, "words": ["PARTY", "QUARTER", "STARTLE", "MARTIAN"]}]},
+ {"id": 96, "title": "Open Road", "groups": [{"name": "horse-drawn vehicles", "level": 1, "words": ["CARRIAGE", "WAGON", "CHARIOT", "STAGECOACH"]}, {"name": "parts of a bicycle", "level": 2, "words": ["PEDAL", "CHAIN", "SADDLE", "SPOKE"]}, {"name": "map-reading terms", "level": 3, "words": ["LEGEND", "SCALE", "GRID", "CONTOUR"]}, {"name": "words after HORSE", "level": 4, "words": ["SHOE", "POWER", "RADISH", "PLAY"]}]}
+]
+</script>
+
+<script>
+'use strict';
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const PUZZLES = JSON.parse(document.getElementById('four-tails-puzzles').textContent);
+const STORE_KEY = 'fox-four-tails-v1';
+const MAX_MISTAKES = 4;
+const EPOCH_KEY = '2026-11-03'; // puzzle order starts here; it cycles after the last puzzle
+
+// ─── DATES (local calendar days, like wordle.html) ──────────────────────────
+const pad = (n) => String(n).padStart(2, '0');
+function dayKey(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function dayNumber(key) { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); }
+function keyFromNumber(n) { const d = new Date(n * 864e5); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
+function prettyDate(key) {
+    const [y, m, d] = key.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return `${days[dt.getDay()]} ${d} ${months[m - 1]} ${y}`;
+}
+function dailyIndexFor(key) {
+    const n = dayNumber(key) - dayNumber(EPOCH_KEY);
+    return ((n % PUZZLES.length) + PUZZLES.length) % PUZZLES.length;
+}
+
+// ─── SEEDED SHUFFLE (stable tile order per puzzle) ──────────────────────────
+function rng(seed) {
+    let s = seed >>> 0;
+    return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function tileOrder(p) {
+    const words = p.groups.flatMap((g) => g.words);
+    const r = rng(p.id * 7919 + 17);
+    for (let i = words.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [words[i], words[j]] = [words[j], words[i]]; }
+    return words;
+}
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+function freshGame(index, kind) {
+    return { index, id: PUZZLES[index].id, kind, found: [], mistakes: 0, selected: [], guesses: [], done: false, solved: false, status: '' };
+}
+function blankStore() {
+    return { version: 1, daily: null, dailyKey: null, practice: null, mode: 'daily',
+        stats: { played: 0, solved: 0, streak: 0, best: 0, perfect: 0, lastSolved: null, practiceSolved: 0 },
+        history: {}, practiced: [] };
+}
+function readStore() {
+    try {
+        const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (s && s.version === 1) return Object.assign(blankStore(), s);
+    } catch (e) { /* fall through to a fresh store */ }
+    return blankStore();
+}
+let store = readStore();
+function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* storage full or blocked: play continues */ }
+}
+function game() { return store.mode === 'practice' && store.practice ? store.practice : store.daily; }
+function puzzle() { return PUZZLES[game().index]; }
+
+function syncArcadeStats() {
+    try {
+        const all = JSON.parse(localStorage.getItem('fox-arcade-stats') || '{}');
+        const s = store.stats;
+        const h = store.history[store.dailyKey];
+        all.fourTails = { played: s.played, solved: s.solved, streak: s.streak, best: s.best, lastSolved: s.lastSolved, day: store.dailyKey,
+            today: h ? (h.solved ? 'solved' : 'finished') : (store.daily && (store.daily.found.length || store.daily.mistakes) ? 'in progress' : 'new') };
+        localStorage.setItem('fox-arcade-stats', JSON.stringify(all));
+    } catch (e) { /* ignore */ }
+}
+function currentStreak() {
+    const s = store.stats;
+    if (!s.lastSolved) return 0;
+    const gap = dayNumber(dayKey(new Date())) - dayNumber(s.lastSolved);
+    return gap <= 1 ? s.streak : 0;
+}
+
+// ─── TEXT HELPERS ────────────────────────────────────────────────────────────
+function groupOf(word) { return puzzle().groups.findIndex((g) => g.words.includes(word)); }
+function listWords(ws) { return ws.join(', '); }
+function counts() {
+    const g = game();
+    return `Groups found ${g.found.length} of 4. Mistakes left ${MAX_MISTAKES - g.mistakes}.`;
+}
+function selectionText() {
+    const g = game();
+    if (!g.selected.length) return 'Selected 0 of 4.';
+    return `Selected ${g.selected.length} of 4: ${listWords(g.selected)}.`;
+}
+function puzzleName() {
+    const g = game(), p = puzzle();
+    return g.kind === 'daily' ? `Daily puzzle #${p.id}: ${p.title}` : `Practice puzzle #${p.id}: ${p.title}`;
+}
+function revealText() {
+    return puzzle().groups.map((gr) => `${gr.name} — ${listWords(gr.words)}`).join('; ');
+}
+function setStatus(event, tone) {
+    const g = game();
+    const parts = [event];
+    if (!g.done) parts.push(selectionText(), counts());
+    g.status = parts.filter(Boolean).join(' ');
+    g.tone = tone || '';
+}
+
+// ─── ACTIONS ─────────────────────────────────────────────────────────────────
+function tapTile(word) {
+    const g = game();
+    if (g.done) { setStatus(`This puzzle is finished.`); return commit(); }
+    const at = g.selected.indexOf(word);
+    if (at >= 0) {
+        g.selected.splice(at, 1);
+        setStatus(`Unselected ${word}.`);
+    } else if (g.selected.length >= 4) {
+        setStatus(`Already 4 selected. Tap Submit group, or tap a selected tile to unselect it.`, 'near');
+    } else {
+        g.selected.push(word);
+        setStatus(g.selected.length === 4 ? `Selected ${word}. 4 tiles ready: tap Submit group.` : `Selected ${word}.`);
+    }
+    commit();
+}
+
+function clearSelection() {
+    const g = game();
+    if (g.done) { setStatus('This puzzle is finished.'); return commit(); }
+    const had = g.selected.length;
+    g.selected = [];
+    setStatus(had ? 'Selection cleared.' : 'Nothing was selected.');
+    commit();
+}
+
+function submitGroup() {
+    const g = game(), p = puzzle();
+    if (g.done) { setStatus('This puzzle is finished.'); return commit(); }
+    if (g.selected.length < 4) {
+        setStatus(`Need 4 tiles to submit.`, 'near');
+        return commit();
+    }
+    const key = [...g.selected].sort().join('|');
+    const prior = g.guesses.find((x) => x.key === key);
+    if (prior) {
+        setStatus(`Already tried ${listWords(g.selected)}: ${prior.result === 'one away' ? 'one away' : 'not a group'}. No mistake used.`, 'near');
+        return commit();
+    }
+    const gi = groupOf(g.selected[0]);
+    const exact = g.selected.every((w) => groupOf(w) === gi) && !g.found.includes(gi);
+    if (exact) {
+        g.found.push(gi);
+        g.guesses.push({ key, words: [...g.selected], result: 'correct', group: gi });
+        const words = p.groups[gi].words;
+        g.selected = [];
+        if (g.found.length === 4) return finish(true, `Correct: ${p.groups[gi].name} — ${listWords(words)}.`);
+        setStatus(`Correct: ${p.groups[gi].name} — ${listWords(words)}.`, 'good');
+        return commit();
+    }
+    // Wrong: one away if three of the four share an unfound group.
+    const tally = {};
+    for (const w of g.selected) tally[groupOf(w)] = (tally[groupOf(w)] || 0) + 1;
+    const oneAway = Object.values(tally).some((n) => n === 3);
+    g.mistakes += 1;
+    g.guesses.push({ key, words: [...g.selected], result: oneAway ? 'one away' : 'not a group' });
+    const verdict = oneAway ? 'One away. 3 of those 4 belong together.' : 'Not a group.';
+    if (g.mistakes >= MAX_MISTAKES) {
+        return finish(false, `${verdict} Tried ${listWords(g.guesses[g.guesses.length - 1].words)}. That was the last mistake.`);
+    }
+    setStatus(`${verdict} Your 4 tiles stay selected: unselect one to swap, or tap Clear selection.`, 'near');
+    commit();
+}
+
+function finish(solved, lead) {
+    const g = game(), p = puzzle();
+    g.done = true; g.solved = solved; g.selected = [];
+    const mistakes = g.mistakes;
+    const mword = mistakes === 1 ? 'mistake' : 'mistakes';
+    let summary;
+    if (g.kind === 'daily') {
+        const s = store.stats;
+        s.played += 1;
+        if (solved) {
+            s.solved += 1;
+            const prev = s.lastSolved ? dayNumber(store.dailyKey) - dayNumber(s.lastSolved) : null;
+            s.streak = prev === 1 ? s.streak + 1 : (prev === 0 ? s.streak : 1);
+            s.best = Math.max(s.best, s.streak);
+            s.lastSolved = store.dailyKey;
+            if (mistakes === 0) s.perfect += 1;
+        } else {
+            s.streak = 0;
+        }
+        store.history[store.dailyKey] = { id: p.id, solved, mistakes };
+        summary = solved
+            ? `Solved! Daily puzzle #${p.id} complete with ${mistakes} ${mword}. Come back tomorrow for the next daily puzzle, or tap New puzzle for a practice puzzle.`
+            : `Out of mistakes. Daily puzzle #${p.id} is over. Come back tomorrow, or tap New puzzle for a practice puzzle.`;
+    } else {
+        if (solved) store.stats.practiceSolved += 1;
+        if (!store.practiced.includes(p.id)) store.practiced.push(p.id);
+        summary = solved
+            ? `Solved! Practice puzzle #${p.id} complete with ${mistakes} ${mword}. Tap New puzzle for another.`
+            : `Out of mistakes on practice puzzle #${p.id}. Tap New puzzle for another.`;
+    }
+    g.status = `${lead} ${summary} All groups: ${revealText()}.`;
+    g.tone = solved ? 'good' : 'near';
+    commit();
+}
+
+function newPuzzle() {
+    const daily = store.daily;
+    if (!daily || !daily.done) {
+        // Not shown before the daily is finished; answer gently if reached anyway.
+        setStatus('Finish the daily puzzle first; New puzzle unlocks after it.');
+        return commit();
+    }
+    if (store.mode === 'practice' && store.practice && !store.practice.done) {
+        setStatus('Finish this practice puzzle first.');
+        return commit();
+    }
+    // Walk backwards from today's daily through the archive, skipping ones played.
+    const n = PUZZLES.length;
+    let idx = daily.index, tries = 0;
+    do { idx = (idx - 1 + n) % n; tries++; }
+    while (tries < n && (store.practiced.includes(PUZZLES[idx].id) || idx === daily.index));
+    if (tries >= n) { store.practiced = []; idx = (daily.index - 1 + n) % n; }
+    store.practice = freshGame(idx, 'practice');
+    store.mode = 'practice';
+    setStatus(`${puzzleName()}. Practice does not change your daily streak. Tap 4 tiles, then Submit group.`);
+    commit();
+}
+
+function commit() { save(); syncArcadeStats(); render(); }
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+function render() {
+    const g = game(), p = puzzle();
+    document.getElementById('puzzle-line').textContent = g.kind === 'daily'
+        ? `Daily puzzle #${p.id} · ${p.title} · ${prettyDate(store.dailyKey)}`
+        : `Practice puzzle #${p.id} · ${p.title}`;
+
+    const status = document.getElementById('status');
+    status.textContent = g.status;
+    status.className = 'status' + (g.tone ? ' ' + g.tone : '');
+
+    const meter = document.getElementById('meter');
+    meter.innerHTML = '';
+    for (let i = 0; i < MAX_MISTAKES; i++) {
+        const s = document.createElement('span');
+        if (i >= MAX_MISTAKES - g.mistakes) s.className = 'spent';
+        meter.appendChild(s);
+    }
+
+    // Found (and, at the end, revealed) groups collapse into labelled rows.
+    const rows = document.getElementById('found-rows');
+    rows.innerHTML = '';
+    const order = g.done ? [...g.found, ...p.groups.map((_, i) => i).filter((i) => !g.found.includes(i))] : g.found;
+    for (const gi of order) {
+        const gr = p.groups[gi];
+        const was = g.found.includes(gi);
+        const row = document.createElement('div');
+        row.className = `found l${gr.level}${was ? '' : ' revealed'}`;
+        row.textContent = `${was ? 'Found group' : 'Revealed group'}: ${gr.name} — ${listWords(gr.words)}`;
+        rows.appendChild(row);
+    }
+
+    const tiles = document.getElementById('tiles');
+    tiles.innerHTML = '';
+    if (!g.done) {
+        for (const w of tileOrder(p)) {
+            if (g.found.includes(groupOf(w))) continue;
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'tile';
+            b.textContent = w;
+            const at = g.selected.indexOf(w);
+            if (at >= 0) b.classList.add('selected');
+            b.setAttribute('aria-label', at >= 0 ? `Tile ${w}, selected, ${at + 1} of 4` : `Tile ${w}`);
+            b.onclick = () => tapTile(w);
+            tiles.appendChild(b);
+        }
+    }
+
+    const wrong = g.guesses.filter((x) => x.result !== 'correct');
+    document.getElementById('tried').textContent = wrong.length
+        ? `Wrong guesses so far: ${wrong.map((x) => `${x.words.join(' ')} (${x.result})`).join('; ')}.`
+        : '';
+
+    const today = store.history[store.dailyKey];
+    document.getElementById('today-line').textContent = today
+        ? `Today's daily puzzle #${today.id} is complete: ${today.solved ? 'solved' : 'not solved'} with ${today.mistakes} ${today.mistakes === 1 ? 'mistake' : 'mistakes'}. Next daily puzzle tomorrow.`
+        : `Today's daily puzzle is not finished yet.`;
+    const s = store.stats;
+    document.getElementById('stats-line').textContent =
+        `Four Tails stats: daily played ${s.played}, solved ${s.solved}, current streak ${currentStreak()}, best streak ${s.best}, perfect ${s.perfect}. Practice solved ${s.practiceSolved}.`;
+
+    document.getElementById('submit-btn').hidden = g.done;
+    document.getElementById('clear-btn').hidden = g.done;
+    document.getElementById('new-btn').hidden = !(g.done && store.daily && store.daily.done);
+}
+
+// ─── BOOT ────────────────────────────────────────────────────────────────────
+function boot() {
+    const today = dayKey(new Date());
+    let resumed = false;
+    if (store.dailyKey !== today || !store.daily || !PUZZLES[store.daily.index] || PUZZLES[store.daily.index].id !== store.daily.id) {
+        store.dailyKey = today;
+        store.daily = freshGame(dailyIndexFor(today), 'daily');
+        store.mode = 'daily';
+    } else {
+        resumed = true;
+    }
+    if (store.practice && (!PUZZLES[store.practice.index] || PUZZLES[store.practice.index].id !== store.practice.id)) store.practice = null;
+    if (!store.daily.done) store.mode = 'daily';
+    if (store.mode === 'practice' && !store.practice) store.mode = 'daily';
+
+    const g = game();
+    if (!resumed) {
+        setStatus(`${puzzleName()}. Tap 4 tiles that belong together, then Submit group.`);
+    } else if (g.done) {
+        const d = store.history[store.dailyKey];
+        const lead = g.kind === 'daily'
+            ? `Welcome back. Today's daily puzzle #${puzzle().id} is complete: ${d && d.solved ? 'solved' : 'not solved'} with ${g.mistakes} ${g.mistakes === 1 ? 'mistake' : 'mistakes'}. Next daily puzzle tomorrow. Tap New puzzle for a practice puzzle.`
+            : `Welcome back. Practice puzzle #${puzzle().id} is finished. Tap New puzzle for another.`;
+        g.status = `${lead} All groups: ${revealText()}.`;
+        g.tone = '';
+    } else {
+        setStatus(`Welcome back. Resuming ${puzzleName()}.${g.found.length ? ` Found so far: ${g.found.map((i) => puzzle().groups[i].name).join('; ')}.` : ''}`);
+    }
+    commit();
+}
+boot();
+</script>
+</body>
+</html>

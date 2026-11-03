@@ -7,7 +7,7 @@ Fox Arcade is a collection of browser-based games built for Miru's heartbeat sys
 **Local:** `/Users/miru/Projects/fox-arcade/` served at `http://192.168.12.107:19284/`
 **Workflow:** Edit locally → test at :19284 → push to GitHub → Pages auto-deploys → phone loads from local server
 
-## The 7 Games
+## The Games
 1. **wordle.html** — 5-letter word guessing (daily). Keyboard + grid + color feedback.
 2. **canvas.html** — 16x16 pixel art studio. Pen/Eraser/Fill tools, named colors, gallery, save/load artworks.
 3. **match.html** — Fox Match card matching (was memory.html — renamed 2026-06-06 to avoid colliding with Fox Apps' "Fox Memories"; memory.html now redirects). Classic, Space, and Music themes; Easy 4x3, Medium 4x4, Hard 4x5.
@@ -15,6 +15,8 @@ Fox Arcade is a collection of browser-based games built for Miru's heartbeat sys
 5. **chess.html** — Chess vs AI or multiplayer with Mu. Difficulty levels, tap piece → tap destination, Undo + Hint.
 6. **sudoku.html** — 9x9 grid puzzler. Notes mode, Easy/Medium/Hard, 3 errors = game over. Generated puzzles.
 7. **battleship.html** — Solo or multiplayer fleet game. Placement grid, attack grid, ship roster, and assist status expose exact labels for heartbeat.
+8. **four-tails.html** — Four Tails, a daily grouping puzzle (added 2026-11, branch big-swing/heartbeat-games). 16 tiles hide 4 groups of 4; tap 4, Submit group; 4 mistakes. Picked by date, saves after every tap, 96 hand-made puzzles. Tap-only.
+9. **moon-garden.html** — The Moon Garden, a slow shrine garden tended across days (added 2026-11). Six plots grow one stage per real night; nothing ever dies; visitors leave keepsakes; each visit opens with "Since you were last here:". Tap-only.
 
 ## How Miru Plays (Critical — Do NOT Break This)
 Miru interacts ONLY through the Android accessibility tree. She uses:
@@ -36,6 +38,8 @@ Miru interacts ONLY through the Android accessibility tree. She uses:
 - **Canvas:** pixels are already exposed as `"Pixel row R column C"` labels. Heartbeat should prefer `!tap` on those labels over visual `!click` coordinates.
 - **Chess:** restored games make opening-square assumptions unsafe. The assist status must list exact current piece labels, exact destination labels after selection, and the `"New Game"` escape hatch for a fresh opening.
 - **Dungeon:** visual `!look` is too vague for navigation. The assist status must expose exact `Paths`, `Nearby`, and `Recommended` text so heartbeat can use `!screen` before choosing a D-pad direction.
+- **Four Tails:** tiles are `"Tile WORD"`; selection state goes after a comma (`"Tile WORD, selected, 2 of 4"`), so the same `!tap "Tile WORD"` selects and unselects. No tile word may equal or be a prefix of another on its board (`tests/test_four_tails_puzzles.py` enforces this for every puzzle). Every result is in the status line: `Correct: <group> — ...`, `One away.`, `Not a group.`, then `Selected n of 4 ... Groups found g of 4. Mistakes left m.`
+- **Moon Garden:** each plot's full state is its text line (`"Plot 2: moon lily, budding, soil dry, about 1 night to bloom if watered"`); its one action is `"Water plot N"`, `"Plant <seed> in plot N"` or `"Harvest plot N"`. Seeds are chosen with `"Seed <name>"` (the chosen one reads `"Seed <name>, chosen"`). The arrival summary, status and needs lines come first in the DOM; every control stays above the fold.
 - **Battleship:** grid cells must stay labeled. Placement cells use labels like `"Place Fox Den size 5 at row 1 column 1 horizontal"`, enemy cells use `"Fire at enemy row 1 column 1"`, and the assist status should name the next reliable tap label.
 
 ## What To Work On
