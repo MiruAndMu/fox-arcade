@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>The Moon Garden</title>
+<style>
+/* HB-001: contain accidental native pull-to-refresh; normal scrolling remains. */
+html, body { overscroll-behavior-y: contain; }
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+    --bg: #1a1a2e; --card: #16213e; --edge: #0f3460; --fox: #f4845f;
+    --accent: #e94560; --gold: #ffd700; --cream: #fff4e8; --muted: #8aa0b6;
+    --soil: #4a3426; --soil-damp: #2f2119; --moss: #5fb36b;
+}
+body {
+    background: var(--bg);
+    color: #eee;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+body.dawn  { --sky1: #3b3a6b; --sky2: #c98a8a; }
+body.day   { --sky1: #2d5f8f; --sky2: #8cc1d8; }
+body.dusk  { --sky1: #2a2350; --sky2: #d9784f; }
+body.night { --sky1: #0b0f26; --sky2: #23305c; }
+
+/* Layout: controls sit at the top at stable coordinates; the text that explains
+   them comes first in the DOM (what Heartbeat reads first) and is shown below. */
+.page { width: min(100vw, 480px); display: flex; flex-direction: column; align-items: stretch; padding: 0 10px 18px; }
+.nav { order: 0; padding: 8px 2px 4px; height: 32px; }
+.nav a { color: var(--fox); text-decoration: none; font-size: 14px; }
+.nav a::before { content: '\2190  '; }
+.nav a:hover { color: #ffa07a; text-shadow: 0 0 8px #f4845f88; }
+
+.scene {
+    order: 1;
+    position: relative; height: 80px; border-radius: 14px; overflow: hidden;
+    background: linear-gradient(to bottom, var(--sky1, #0b0f26), var(--sky2, #23305c));
+    border: 1px solid rgba(244,132,95,.25);
+}
+.scene h1 {
+    position: absolute; left: 12px; top: 8px;
+    color: var(--cream); font-size: 20px; letter-spacing: 2px;
+    text-shadow: 0 0 14px rgba(253,246,216,.55);
+}
+.scene .when { position: absolute; left: 12px; top: 36px; right: 136px; font-size: 11px; color: #d8dcef; line-height: 1.35; }
+.scene .moon { position: absolute; right: 104px; top: 10px; width: 30px; height: 30px; }
+.scene .shrine { position: absolute; right: 8px; bottom: 0; width: 92px; height: 78px; }
+.scene .visitor { position: absolute; image-rendering: pixelated; }
+.scene .star { position: absolute; width: 2px; height: 2px; background: #fff8dc; border-radius: 50%; opacity: .7; animation: twinkle 3.5s ease-in-out infinite; }
+body.day .scene .star, body.day .scene .moon { opacity: .25; }
+@keyframes twinkle { 0%, 100% { opacity: .25; } 50% { opacity: .9; } }
+
+.plots { order: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.plot {
+    position: relative;
+    border-radius: 12px;
+    border: 1px solid var(--edge);
+    background: linear-gradient(170deg, #1b2747 0%, var(--card) 70%);
+    padding: 4px 6px 6px;
+    display: flex; flex-direction: column; gap: 3px;
+}
+.plot .art { height: 40px; display: flex; align-items: flex-end; justify-content: center; position: relative; }
+.plot .art .plant { width: 34px; height: 34px; position: relative; z-index: 1; margin-bottom: 4px; }
+.plot .art .bed { position: absolute; left: 10%; right: 10%; bottom: 0; height: 12px; border-radius: 50% 50% 6px 6px; background: var(--soil); box-shadow: inset 0 2px 0 rgba(255,255,255,.08); }
+.plot.damp .art .bed { background: var(--soil-damp); box-shadow: inset 0 2px 0 rgba(140,193,216,.35); }
+.plot.damp .art .bed::after { content: ''; position: absolute; left: 30%; top: 3px; width: 3px; height: 3px; background: #8cc1d8; border-radius: 50%; box-shadow: 14px 1px 0 #8cc1d8, 26px -1px 0 #8cc1d8; opacity: .8; }
+.plot.bloom { border-color: rgba(255,215,0,.55); box-shadow: 0 0 14px rgba(255,215,0,.12); }
+.plot .art .napper { position: absolute; right: 2px; bottom: 2px; width: 30px; height: 18px; z-index: 2; }
+.plot .label { font-size: 11px; line-height: 1.3; color: #dfe6f2; }
+.plot button { margin-top: auto; }
+
+.btn {
+    font-family: inherit; cursor: pointer;
+    border-radius: 10px; border: 1px solid rgba(244,132,95,.55);
+    background: #16213e; color: var(--fox);
+    font-size: 12px; font-weight: bold; letter-spacing: .3px;
+    min-height: 36px; padding: 5px 8px; line-height: 1.15;
+    transition: transform .1s, box-shadow .2s, background .2s;
+}
+.btn:active { transform: scale(.96); }
+.btn.water { background: linear-gradient(135deg, #1f4a73, #16314f); color: #cfe8ff; border-color: #4f8fc0; }
+.btn.plant { background: linear-gradient(135deg, #2f6b46, #1d4630); color: #e1f7e5; border-color: #5fb36b; }
+.btn.harvest { background: linear-gradient(135deg, var(--fox), var(--accent)); color: #fff8f0; border-color: #ffc3a8; box-shadow: 0 0 12px rgba(244,132,95,.35); }
+
+.seeds { order: 3; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.seeds .lead { font-size: 11px; color: var(--muted); width: 100%; }
+.seeds .btn { flex: 1 1 30%; min-height: 34px; font-size: 11px; color: #cfe8d4; border-color: #3f6a52; }
+.seeds .btn.chosen { background: linear-gradient(135deg, #3c7a52, #285a3c); color: #fff; border-color: #8fd6a2; box-shadow: 0 0 10px rgba(95,179,107,.35); }
+
+.looks { order: 4; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.looks .btn { flex: 1 1 30%; }
+.looks .btn.greet { color: var(--gold); border-color: rgba(255,215,0,.5); }
+
+/* Text panels: first in DOM, shown after the controls. */
+.status {
+    order: 5; margin-top: 10px;
+    padding: 9px 11px; border-radius: 10px;
+    border: 1px solid rgba(244,132,95,.4); background: rgba(15,52,96,.35);
+    color: var(--cream); font-size: 13px; line-height: 1.4;
+}
+.needs { order: 6; margin-top: 6px; font-size: 12px; color: #c9e3c7; line-height: 1.4; }
+.reading { order: 7; margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: rgba(22,33,62,.8); border: 1px dashed rgba(255,215,0,.35); font-size: 12px; line-height: 1.45; color: #e7e2d4; }
+.reading:empty { display: none; }
+.reading h2, .since h2 { font-size: 12px; color: var(--gold); letter-spacing: 1px; margin-bottom: 4px; font-weight: bold; }
+.reading p + p { margin-top: 4px; }
+.since { order: 8; margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: rgba(22,33,62,.6); border: 1px solid rgba(15,52,96,.9); font-size: 12px; line-height: 1.45; color: #dfe6f2; }
+.since ul { list-style: none; }
+.since li { padding-left: 14px; position: relative; }
+.since li::before { content: '✦'; position: absolute; left: 0; color: var(--fox); opacity: .7; font-size: 10px; }
+.shelf { order: 9; margin-top: 10px; font-size: 11px; color: var(--muted); line-height: 1.45; }
+.shelf .items { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.shelf .item { border: 1px solid #2b3a5c; border-radius: 6px; padding: 2px 6px; color: #e7e2d4; background: rgba(22,33,62,.7); }
+footer { order: 10; margin: 18px 0 4px; text-align: center; color: #3a3a5a; font-size: 11px; letter-spacing: 1.5px; }
+
+.firefly { position: fixed; width: 4px; height: 4px; border-radius: 50%; background: #ffe26a; box-shadow: 0 0 8px 2px rgba(255,226,106,.7); pointer-events: none; z-index: 5; animation: drift 7s ease-in-out infinite; }
+@keyframes drift { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 50% { transform: translate(18px, -26px); opacity: .6; } 80% { opacity: 1; } 100% { transform: translate(-8px, -50px); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .firefly, .scene .star { animation: none; } }
+</style>
+</head>
+<body class="night">
+<div class="page">
+    <div class="nav"><a href="index.html" aria-label="Back to Fox Arcade">Back to Arcade</a></div>
+
+    <!-- Read first: what just happened, what is open, what changed while away. -->
+    <div class="status" id="status" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div class="needs" id="needs"></div>
+    <div class="reading" id="reading"></div>
+    <div class="since" id="since"></div>
+
+    <div class="scene" id="scene">
+        <h1>MOON GARDEN</h1>
+        <p class="when" id="when"></p>
+        <div id="scene-art" aria-hidden="true"></div>
+    </div>
+
+    <div class="plots" id="plots"></div>
+    <div class="seeds" id="seeds"></div>
+    <div class="looks" id="looks"></div>
+
+    <div class="shelf" id="shelf"></div>
+    <footer>built with love by cow &amp; fox</footer>
+</div>
+
+<script>
+'use strict';
+// ═══ CONSTANTS ═══════════════════════════════════════════════════════════════
+const STORE_KEY = 'fox-moon-garden-v1';
+const PLOT_COUNT = 6;
+const VISIT_GAP_MS = 20 * 60 * 1000;   // taps closer together than this are one visit
+const MAX_NIGHTS = 60;                  // longer absences: everything has bloomed and waits
+const JOURNAL_CAP = 300;
+
+// Growth points: every night a plant gains 1, or 2 if its soil was damp.
+// at = points needed for [just planted, sprouting, budding, in bloom].
+const PLANTS = [
+    { name: 'moon lily',       at: [0, 2, 4, 6], unlock: 0, harvest: 'a moon lily', bloomLine: 'pale petals that glow like the moon' },
+    { name: 'firefly fern',    at: [0, 1, 2, 4], unlock: 0, harvest: 'a firefly fern frond', bloomLine: 'curled fronds dotted with tiny lights' },
+    { name: 'kitsune lantern', at: [0, 2, 5, 8], unlock: 1, harvest: 'a kitsune lantern pod', bloomLine: 'orange paper-lantern pods' },
+    { name: 'bellflower',      at: [0, 2, 4, 6], unlock: 3, harvest: 'a violet bellflower', bloomLine: 'violet star-shaped bells' },
+    { name: 'tea bush',        at: [0, 3, 6, 9], unlock: 5, harvest: 'a handful of tea leaves', bloomLine: 'glossy leaves ready to pick', perennial: 6 },
+    { name: 'silver grass',    at: [0, 2, 4, 7], unlock: 8, harvest: 'a plume of silver grass', bloomLine: 'silver plumes for moon-viewing' },
+];
+const PLANT = Object.fromEntries(PLANTS.map((p) => [p.name, p]));
+const STAGES = ['just planted', 'sprouting', 'budding', 'in bloom'];
+const STAGE_VERB = ['was planted', 'sprouted', 'budded', 'bloomed'];
+
+// Keepsakes each visitor can leave, in order. Nothing is ever taken away.
+const GIFTS = {
+    crow:   ['a brass button', 'a blue glass bead', 'a silver thimble', 'a tiny brass key', 'a bottle-cap star', 'a green marble', 'a curl of copper wire', 'a pearl button'],
+    tanuki: ['a broad oak leaf', 'an acorn', 'a smooth river stone', 'a pine cone', 'a chestnut'],
+    rabbit: ['a paper moon rabbit', 'a tiny wooden mallet', 'a white rabbit charm'],
+    frog:   ['a round green pebble', 'a snail shell'],
+    fox:    ['a fox bell', 'a red shrine ribbon', 'a folded fortune', 'a tiny stone fox', 'a vermilion charm'],
+    fireflies: ['a jar of firefly light'],
+};
+const GIFT_FROM = { crow: 'a crow', tanuki: 'the tanuki', rabbit: 'the moon rabbit', frog: 'a frog', fox: 'the stone foxes', fireflies: 'the fireflies' };
+const FORTUNE = 'patience is a kind of blooming';
+
+// ═══ SMALL HELPERS ═══════════════════════════════════════════════════════════
+const pad = (n) => String(n).padStart(2, '0');
+function dayKey(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function dayNumber(key) { const [y, m, d] = key.split('-').map(Number); return Math.round(Date.UTC(y, m - 1, d) / 864e5); }
+function keyFromNumber(n) { const d = new Date(n * 864e5); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`; }
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function shortDay(key) { const [y, m, d] = key.split('-').map(Number); const dt = new Date(y, m - 1, d); return `${DAYS[dt.getDay()].slice(0, 3)} ${d} ${MONTHS[m - 1]}`; }
+function partOfDay(h) { return h < 5 ? 'night' : h < 8 ? 'dawn' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 20 ? 'evening' : 'night'; }
+function skyClass(h) { return h < 5 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : h < 20 ? 'dusk' : 'night'; }
+function isEvening(h) { return h >= 17 || h < 5; }
+function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+function joinAnd(a) { return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
+function rng(seed) {
+    let s = seed >>> 0;
+    return () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// Moon phase: 0 = new, 0.5 = full. Reference new moon 2000-01-06 18:14 UTC.
+function moonPhase(date) {
+    const syn = 29.530588853, ref = Date.UTC(2000, 0, 6, 18, 14);
+    const p = (((date.getTime() - ref) / 864e5) % syn + syn) % syn / syn;
+    return p;
+}
+function moonName(p) {
+    const names = ['new moon', 'waxing crescent moon', 'first quarter moon', 'waxing gibbous moon', 'full moon', 'waning gibbous moon', 'last quarter moon', 'waning crescent moon'];
+    return names[Math.floor(((p * 8) + 0.5) % 8)];
+}
+function isFullMoon(p) { return Math.abs(p - 0.5) < 0.034; } // about a day either side
+
+// ═══ STATE ═══════════════════════════════════════════════════════════════════
+function blankStore(now) {
+    const today = dayKey(now);
+    const plots = Array.from({ length: PLOT_COUNT }, () => ({ plant: null, gp: 0, damp: false }));
+    // A welcome gift from the shrine keeper: one lily already up, one fern just sown.
+    plots[0] = { plant: 'moon lily', gp: 2, damp: false };
+    plots[1] = { plant: 'firefly fern', gp: 0, damp: true };
+    return {
+        version: 1,
+        seed: Math.floor(Math.random() * 2 ** 31) || 7,
+        created: today, lastDay: today, lastSeen: 0, visits: 0,
+        plots, chosen: 'moon lily', harvests: 0, offerings: {}, sinceShrineGift: 0,
+        shelf: [], given: { crow: 0, tanuki: 0, rabbit: 0, frog: 0, fox: 0, fireflies: 0 },
+        tanuki: null,            // { plot, since }
+        visitors: { day: null, list: [] }, // who came overnight and is around today
+        fireflyEvening: null,    // dayKey of a firefly evening
+        lastRabbit: null,
+        journal: [],
+        summary: null,           // arrival summary for the current visit
+        status: '', reading: null, greeted: {},
+    };
+}
+function readStore(now) {
+    try {
+        const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (s && s.version === 1 && Array.isArray(s.plots)) return Object.assign(blankStore(now), s);
+    } catch (e) { /* start fresh */ }
+    return null;
+}
+let store = null;
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* play on */ } }
+function now() { return new Date(); }
+
+function stageOf(plot) {
+    if (!plot.plant) return -1;
+    const at = PLANT[plot.plant].at;
+    let s = 0;
+    for (let i = 0; i < at.length; i++) if (plot.gp >= at[i]) s = i;
+    return s;
+}
+function unlocked() { return PLANTS.filter((p) => store.harvests >= p.unlock).map((p) => p.name); }
+function log(text, key) {
+    store.journal.push({ day: key || dayKey(now()), text });
+    if (store.journal.length > JOURNAL_CAP) store.journal.splice(0, store.journal.length - JOURNAL_CAP);
+}
+function giveKeepsake(who, key) {
+    const list = GIFTS[who];
+    const n = store.given[who] || 0;
+    if (n >= list.length) return null;
+    const item = list[n];
+    store.given[who] = n + 1;
+    store.shelf.push({ item, from: GIFT_FROM[who], day: key });
+    return item;
+}
+
+// ═══ OVERNIGHT ═══════════════════════════════════════════════════════════════
+// The night that follows day `dn` (a day number). Deterministic per garden seed.
+function simulateNight(dn) {
+    const key = keyFromNumber(dn);
+    const morning = keyFromNumber(dn + 1);
+    const r = rng((store.seed ^ Math.imul(dn, 2654435761)) >>> 0);
+    const events = [];
+    const rain = r() < 0.25;
+    const crow = r() < 0.3;
+    const tanukiRoll = r(), tanukiPlot = Math.floor(r() * PLOT_COUNT), tanukiLeave = r();
+    const frog = rain && r() < 0.5;
+    const fireflyEve = r() < 0.3;
+    const foxRoll = r();
+    const [y, m, d] = key.split('-').map(Number);
+    const phase = moonPhase(new Date(y, m - 1, d, 23, 0));
+    const visitors = [];
+
+    if (rain) events.push('It rained in the night, so every plot woke up with damp soil.');
+
+    // Growth. Nothing withers: dry soil only means slower growth, and blooms wait.
+    store.plots.forEach((pl, i) => {
+        if (!pl.plant) { pl.damp = rain; return; }
+        const before = stageOf(pl);
+        const bloomAt = PLANT[pl.plant].at[3];
+        pl.gp = Math.min(bloomAt, pl.gp + ((pl.damp || rain) ? 2 : 1));
+        const after = stageOf(pl);
+        if (after > before) events.push(`Plot ${i + 1} ${pl.plant} ${STAGE_VERB[after]}${after === 3 ? ' and is ready to harvest' : ''}.`);
+        pl.damp = rain;
+    });
+
+    // Visitors.
+    if (store.tanuki) {
+        const stayed = dayNumber(morning) - dayNumber(store.tanuki.since);
+        if (tanukiLeave < 0.55 || stayed >= 2) {
+            const item = giveKeepsake('tanuki', morning);
+            events.push(`The tanuki woke up and wandered off from plot ${store.tanuki.plot + 1}${item ? `, leaving ${item} on the shelf` : ''}.`);
+            store.tanuki = null;
+        }
+    } else if (tanukiRoll < 0.22) {
+        store.tanuki = { plot: tanukiPlot, since: morning };
+        events.push(`A tanuki curled up for a nap in plot ${tanukiPlot + 1}. It does not mind the plants at all.`);
+    }
+    if (crow) {
+        const item = giveKeepsake('crow', morning);
+        events.push(item ? `A crow visited and left ${item} on the shelf.` : 'A crow sat on the torii for a while and admired your shelf.');
+        visitors.push('crow');
+    }
+    if (frog) {
+        const item = giveKeepsake('frog', morning);
+        events.push(`A frog sang by the water basin after the rain${item ? ` and left ${item}` : ''}.`);
+        visitors.push('frog');
+    }
+    if (isFullMoon(phase) && store.lastRabbit !== key) {
+        const item = giveKeepsake('rabbit', morning);
+        events.push(`Under the full moon a white moon rabbit came to look at the garden${item ? ` and left ${item}` : ''}.`);
+        store.lastRabbit = key;
+        visitors.push('moon rabbit');
+    }
+    if (store.sinceShrineGift >= 3 || foxRoll < 0.05) {
+        const item = giveKeepsake('fox', morning);
+        if (item) {
+            events.push(`The stone foxes at the shrine left ${item} for you${item === 'a folded fortune' ? ` (it says: ${FORTUNE})` : ''}.`);
+            store.sinceShrineGift = 0;
+            visitors.push('white fox');
+        }
+    }
+    if (fireflyEve) store.fireflyEvening = morning;
+    store.visitors = { day: morning, list: visitors };
+
+    for (const e of events) log(e, key);
+    return events;
+}
+
+function advanceTo(today) {
+    const from = dayNumber(store.lastDay), to = dayNumber(today);
+    const nights = to - from;
+    const events = [];
+    if (nights <= 0) return { nights: Math.max(0, nights), events };
+    const simulate = Math.min(nights, MAX_NIGHTS);
+    // For very long absences, simulate only the most recent nights (the garden
+    // reaches full bloom long before that, so nothing is lost).
+    for (let dn = to - simulate; dn < to; dn++) events.push(...simulateNight(dn));
+    store.lastDay = today;
+    return { nights, events };
+}
+
+// ═══ DESCRIPTIONS ════════════════════════════════════════════════════════════
+function nightsToBloom(pl) {
+    const left = PLANT[pl.plant].at[3] - pl.gp;
+    return { watered: Math.ceil(left / 2), dry: left };
+}
+function plotLabel(pl, i) {
+    const n = i + 1;
+    const soil = pl.damp ? 'soil damp' : 'soil dry';
+    const nap = store.tanuki && store.tanuki.plot === i ? ', a tanuki is napping here' : '';
+    if (!pl.plant) return `Plot ${n}: empty, ${soil}${nap}`;
+    const s = stageOf(pl);
+    if (s === 3) return `Plot ${n}: ${pl.plant}, in bloom, ready to harvest${nap}`;
+    const t = nightsToBloom(pl);
+    const eta = pl.damp
+        ? `about ${plural(t.watered, 'night', 'nights')} to bloom`
+        : `about ${plural(t.watered, 'night', 'nights')} to bloom if watered`;
+    return `Plot ${n}: ${pl.plant}, ${STAGES[s]}, ${soil}, ${eta}${nap}`;
+}
+function plotAction(pl, i) {
+    const n = i + 1;
+    if (!pl.plant) return { label: `Plant ${store.chosen} in plot ${n}`, kind: 'plant', fn: () => plant(i) };
+    if (stageOf(pl) === 3) return { label: `Harvest plot ${n}`, kind: 'harvest', fn: () => harvest(i) };
+    return { label: `Water plot ${n}`, kind: 'water', fn: () => water(i) };
+}
+function presentVisitors(t) {
+    const today = dayKey(t);
+    const list = store.visitors.day === today ? [...store.visitors.list] : [];
+    if (store.tanuki) list.push('tanuki');
+    const fernUp = store.plots.some((p) => p.plant === 'firefly fern' && stageOf(p) >= 1);
+    if (isEvening(t.getHours()) && (store.fireflyEvening === today || fernUp)) list.push('fireflies');
+    return [...new Set(list)];
+}
+function needsLine() {
+    const ready = [], dry = [], empty = [];
+    store.plots.forEach((p, i) => {
+        if (!p.plant) empty.push(i + 1);
+        else if (stageOf(p) === 3) ready.push(i + 1);
+        else if (!p.damp) dry.push(i + 1);
+    });
+    const parts = [];
+    if (ready.length) parts.push(`ready to harvest: plot ${joinAnd(ready.map(String))}`);
+    if (dry.length) parts.push(`dry soil: plot ${joinAnd(dry.map(String))}`);
+    if (empty.length) parts.push(`empty: plot ${joinAnd(empty.map(String))}`);
+    if (!parts.length) parts.push('every plant is watered and growing; nothing needs you right now');
+    return `Garden now: ${parts.join('; ')}. Chosen seed: ${store.chosen}.`;
+}
+function shrineText(t) {
+    const h = t.getHours();
+    const lit = isEvening(h) || h < 8 ? 'lit' : 'unlit until dusk';
+    const off = Object.entries(store.offerings);
+    const offText = off.length
+        ? `On the offering stone: ${off.map(([k, v]) => `${k} (${v})`).join(', ')}.`
+        : 'The offering stone is bare; harvested blooms are placed here.';
+    const until = 3 - store.sinceShrineGift;
+    const foxes = GIFTS.fox.length > store.given.fox
+        ? `The stone foxes look ${until <= 1 ? 'about ready to leave a gift' : `pleased; ${plural(Math.max(1, until), 'more offering', 'more offerings')} and they will leave a gift`}.`
+        : 'The stone foxes look content.';
+    const vis = presentVisitors(t).includes('white fox') ? ' A white fox is sitting quietly beside the shrine.' : '';
+    return [`The little shrine stands at the top of the garden: a red torii, two stone foxes, and a paper lantern, ${lit}.`,
+        offText, foxes + vis, `Tonight's moon: ${moonName(moonPhase(t))}.`];
+}
+function shelfText() {
+    if (!store.shelf.length) return ['The keepsake shelf is empty for now. Visitors sometimes leave keepsakes overnight.'];
+    return [`The keepsake shelf holds ${plural(store.shelf.length, 'keepsake', 'keepsakes')}:`,
+        ...store.shelf.map((s) => `${cap(s.item)}, from ${s.from}, ${shortDay(s.day)}.`)];
+}
+function journalText() {
+    const last = store.journal.slice(-12).reverse();
+    if (!last.length) return ['The journal is empty. Everything you do here is written down.'];
+    return [`Journal, newest first (${plural(store.journal.length, 'entry', 'entries')} in all):`, ...last.map((e) => `${shortDay(e.day)}: ${e.text}`)];
+}
+
+// ═══ ACTIONS (each is one tap; nothing ever fails) ═══════════════════════════
+function touch() { store.lastSeen = now().getTime(); }
+function water(i) {
+    const pl = store.plots[i];
+    if (pl.damp) {
+        store.status = `Plot ${i + 1} is already damp. ${pl.plant ? `The ${pl.plant} will drink tonight.` : 'It is ready for a seed.'}`;
+    } else {
+        pl.damp = true;
+        store.status = pl.plant
+            ? `You watered plot ${i + 1}. The ${pl.plant} will drink tonight and grow twice as fast.`
+            : `You watered the empty soil in plot ${i + 1}. Whatever you plant here today will drink tonight.`;
+        log(`You watered plot ${i + 1}${pl.plant ? ` (${pl.plant})` : ''}.`);
+    }
+    commit();
+}
+function plant(i) {
+    const pl = store.plots[i];
+    if (pl.plant) { store.status = `Plot ${i + 1} already has ${pl.plant}.`; return commit(); }
+    pl.plant = store.chosen; pl.gp = 0;
+    const t = nightsToBloom(pl);
+    store.status = `You planted ${store.chosen} in plot ${i + 1}. ${pl.damp ? 'The soil is already damp.' : `Tap Water plot ${i + 1} to help it.`} With water it blooms in about ${plural(t.watered, 'night', 'nights')}.`;
+    log(`You planted ${store.chosen} in plot ${i + 1}.`);
+    commit();
+}
+function harvest(i) {
+    const pl = store.plots[i];
+    if (!pl.plant || stageOf(pl) < 3) { store.status = `Plot ${i + 1} has nothing to harvest yet.`; return commit(); }
+    const p = PLANT[pl.plant];
+    const before = unlocked();
+    store.harvests += 1;
+    store.offerings[pl.plant] = (store.offerings[pl.plant] || 0) + 1;
+    store.sinceShrineGift += 1;
+    let msg;
+    if (p.perennial) {
+        pl.gp = p.perennial;
+        msg = `You picked ${p.harvest} from plot ${i + 1} and set some at the shrine. The tea bush rests and will be ready again in about ${plural(Math.ceil((p.at[3] - p.perennial) / 2), 'night', 'nights')} with water.`;
+    } else {
+        msg = `You harvested ${p.harvest} from plot ${i + 1} and set it at the shrine. Plot ${i + 1} is empty now.`;
+        pl.plant = null; pl.gp = 0;
+    }
+    log(`You harvested ${p.harvest} from plot ${i + 1} and offered it at the shrine.`);
+    const fresh = unlocked().filter((n) => !before.includes(n));
+    for (const n of fresh) {
+        msg += ` A new seed is in your pouch: ${n}. Tap Seed ${n} to choose it.`;
+        log(`A new seed appeared in your pouch: ${n}.`);
+    }
+    msg += ` Harvests so far: ${store.harvests}.`;
+    store.status = msg;
+    commit();
+}
+function chooseSeed(name) {
+    if (store.chosen === name) { store.status = `${cap(name)} is already your chosen seed.`; return commit(); }
+    store.chosen = name;
+    const empty = store.plots.map((p, i) => (!p.plant ? i + 1 : null)).filter(Boolean);
+    store.status = `Chosen seed: ${name}. ${empty.length ? `Empty plots now offer Plant ${name} in plot ${empty[0]}.` : 'No plot is empty right now; harvest a bloom to make room.'}`;
+    commit();
+}
+function look(what) {
+    const t = now();
+    store.reading = what;
+    store.status = what === 'journal' ? 'You open the journal. It is shown just below.'
+        : what === 'shrine' ? 'You look at the shrine. What you see is shown just below.'
+        : 'You look at the keepsake shelf. It is shown just below.';
+    commit();
+}
+const GREETINGS = {
+    tanuki: ['The tanuki opens one eye, yawns, and goes back to sleep.', 'The tanuki rolls over and sighs happily.', 'The tanuki twitches its striped tail in a dream.'],
+    crow: ['The crow bobs its head and clicks its beak at you.', 'The crow hops along the torii beam, very pleased with itself.'],
+    frog: ['The frog blinks slowly and sings one more note.', 'The frog hops onto the stepping stone to say hello.'],
+    'moon rabbit': ['The moon rabbit wiggles its nose and thumps once, softly.', 'The moon rabbit looks up at the moon, then at you.'],
+    'white fox': ['The white fox bows its head. Your tails swish at the same time.', 'The white fox flicks an ear toward the lantern.'],
+    fireflies: ['You hold out a paw; three fireflies land and blink in time.', 'The fireflies drift into a slow circle around you.'],
+};
+function greet(who) {
+    const t = now();
+    const lines = GREETINGS[who] || ['They seem glad to see you.'];
+    const n = (store.greeted[who] || 0);
+    store.greeted[who] = n + 1;
+    let msg = lines[n % lines.length];
+    if (who === 'fireflies') {
+        const item = giveKeepsake('fireflies', dayKey(t));
+        if (item) msg += ` One leaves ${item} on the shelf.`;
+    }
+    store.status = msg;
+    log(`You greeted the ${who}. ${msg}`);
+    commit();
+}
+
+// ═══ ARRIVAL ═════════════════════════════════════════════════════════════════
+function arrive() {
+    const t = now();
+    const today = dayKey(t);
+    let first = false;
+    store = readStore(t);
+    if (!store) { store = blankStore(t); first = true; }
+    const prevSeen = store.lastSeen;
+    const newVisit = first || !prevSeen || t.getTime() - prevSeen > VISIT_GAP_MS;
+    const { nights, events } = advanceTo(today);
+
+    if (first) {
+        store.visits = 1;
+        store.summary = {
+            title: 'Welcome to the Moon Garden',
+            lines: [
+                'Six plots wait beside a little fox shrine. Plot 1 already has a moon lily sprouting, and plot 2 has a firefly fern just sown.',
+                'Plants grow one stage each night: faster when the soil is damp, slower when it is dry. Nothing here ever dies. A plot simply waits for you.',
+                'Choose a seed, plant it, water it, and come back tomorrow to see what changed. Visitors come and go on their own, and some leave keepsakes on the shelf.',
+            ],
+        };
+        store.status = 'You step through the torii into the Moon Garden.';
+        log('You found the Moon Garden. A moon lily and a firefly fern were already planted.');
+    } else if (newVisit) {
+        store.visits += 1;
+        const away = t.getTime() - prevSeen;
+        const when = prevSeen ? `${partOfDay(new Date(prevSeen).getHours())} of ${shortDay(dayKey(new Date(prevSeen)))}` : 'a while ago';
+        const lines = [];
+        if (nights === 0) {
+            const hrs = Math.max(1, Math.round(away / 36e5));
+            lines.push(`${plural(hrs, 'hour', 'hours')} passed (last visit: ${when}). No night has passed, so nothing grew yet; plants grow overnight.`);
+        } else {
+            lines.push(`${plural(nights, 'night', 'nights')} passed (last visit: ${when}).`);
+            if (nights > MAX_NIGHTS) lines.push('It was a long while. Everything that could bloom has bloomed and is waiting for you.');
+            const MAXL = 7;
+            lines.push(...events.slice(0, MAXL));
+            if (events.length > MAXL) lines.push(`And ${plural(events.length - MAXL, 'more thing', 'more things')} happened; tap Read journal for all of it.`);
+            if (!events.length) lines.push('A quiet night. The garden rested.');
+        }
+        const vis = presentVisitors(t).filter((v) => v !== 'fireflies' && v !== 'tanuki');
+        if (store.tanuki) lines.push(`The tanuki is napping in plot ${store.tanuki.plot + 1}.`);
+        if (presentVisitors(t).includes('fireflies')) lines.push('Fireflies are drifting over the garden this evening.');
+        store.summary = { title: 'Since you were last here:', lines };
+        store.status = `Welcome back to the Moon Garden. This is visit ${store.visits}.`;
+        store.reading = null;
+        log(`Visit ${store.visits} began.`);
+    } else if (nights > 0) {
+        // Midnight passed during a visit: fold the night's news into the summary.
+        store.summary = store.summary || { title: 'Since you were last here:', lines: [] };
+        store.summary.lines.push(`Midnight passed while you were here.`, ...events.slice(0, 5));
+    }
+    touch();
+    commit();
+}
+
+// ═══ RENDER ══════════════════════════════════════════════════════════════════
+const PAL = { g: '#5fb36b', G: '#2f7d4a', s: '#4c8f4e', w: '#f5f1e6', b: '#a9c8ff', y: '#ffe26a', o: '#f4845f', O: '#c9541f',
+    v: '#a796f7', V: '#6a54d8', p: '#dfe4ee', k: '#8a5a33', K: '#3b2a1e', c: '#c9a26b', r: '#d8343c', R: '#a32228', n: '#20202e',
+    m: '#fdf6d8', l: '#9aa3b5', L: '#6b7385', e: '#e9e9f2', t: '#f7c6a8' };
+const ART = {
+    seed: ['............', '............', '............', '............', '............', '............', '............', '............', '............', '.....cc.....', '....ckkc....', '............'],
+    sprout: ['............', '............', '............', '............', '............', '............', '...g....g...', '...gg..gg...', '....gssg....', '.....ss.....', '.....ss.....', '.....ss.....'],
+    bud: ['............', '.....XX.....', '....XXXX....', '....XXXX....', '.....XX.....', '.....ss.....', '..gg.ss.....', '...ggss..gg.', '.....ssgg...', '.....ss.....', '.....ss.....', '.....ss.....'],
+    'moon lily': ['............', '....w..w....', '...wwbbww...', '..wwbyybww..', '...wbyybw...', '....wwww....', '..gg.ss.....', '...ggss..gg.', '.....ssgg...', '.....ss.....', '.....ss.....', '.....ss.....'],
+    'firefly fern': ['..y.....y...', '.g.g...g.g..', '..gGg.gGg.y.', '.y.gGgGg....', '..g.gGGg.g..', '...g.GG.gy..', '.y..gGGg....', '...g.GG.g...', '.....GG...y.', '....gGGg....', '.....GG.....', '.....GG.....'],
+    'kitsune lantern': ['.....s......', '....s.s.....', '...s...ss...', '..s......s..', '.oO......oO.', 'oOOo....oOOo', 'oOOo....oOOo', '.oo..s...oo.', '.....s......', '...gss......', '.....sgg....', '.....s......'],
+    bellflower: ['............', '.....v......', '....vVv.....', '.vvvVyVvvv..', '..vvVVVvv...', '...vv.vv....', '..v..s..v...', '.....s..gg..', '..gg.s.gg...', '...ggsgg....', '.....s......', '.....s......'],
+    'tea bush': ['............', '...GGGGGG...', '..GgGgGwGG..', '.GgwGgGgGgG.', '.GgGgGwGgGG.', '.GGgGgGgGwG.', '.GwGgGgGgGG.', '..GGgGwGgG..', '...GGGGGG...', '.....kk.....', '.....kk.....', '.....kk.....'],
+    'silver grass': ['.p.....p....', '.pp...pp..p.', '..pp.pp..pp.', '...p.p..pp..', '...ppp.pp...', '....p.pp....', '....g.g.....', '...g..g.....', '..g...g..g..', '.....gg.gg..', '.....gg.g...', '.....ggg....'],
+    tanuki: ['..............', '..kk......kk..', '.kkkkkkkkkkkk.', '.kwKwkkkkkkkkK', '.kKKKkkkkkkKkK', '..kkkkkkkkkkK.', '...kk....kk...'],
+    crow: ['....nn..', '...nnnn.', '..nnnnnr', '.nnnnnn.', 'nnnnnn..', '..n..n..'],
+    rabbit: ['..e...e.', '..e...e.', '..eeeee.', '.eeeneee', '.eeeeeet', '..eeeee.', '..e..e..'],
+    frog: ['.g...g..', 'gwg.gwg.', 'gggggggg', '.gGGGGg.', 'g.g..g.g'],
+    fox: ['e.....e.', 'ee...ee.', 'eeeeeee.', 'enee.ne.', '.eeeee..', '..eee..e', '..eeeeee', '..e.e.e.'],
+};
+const BUD_COLOR = { 'moon lily': 'b', 'firefly fern': 'y', 'kitsune lantern': 'o', bellflower: 'v', 'tea bush': 'w', 'silver grass': 'p' };
+function sprite(rows, cls, swap) {
+    const h = rows.length, w = rows[0].length;
+    let rects = '';
+    rows.forEach((row, y) => {
+        let x = 0;
+        while (x < w) {
+            let ch = row[x];
+            if (ch === '.') { x++; continue; }
+            let run = 1;
+            while (x + run < w && row[x + run] === ch) run++;
+            if (ch === 'X') ch = swap || 'g';
+            rects += `<rect x="${x}" y="${y}" width="${run}" height="1" fill="${PAL[ch]}"/>`;
+            x += run;
+        }
+    });
+    return `<svg class="${cls}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true" focusable="false">${rects}</svg>`;
+}
+function plantArt(pl) {
+    if (!pl.plant) return '';
+    const s = stageOf(pl);
+    if (s === 0) return sprite(ART.seed, 'plant');
+    if (s === 1) return sprite(ART.sprout, 'plant');
+    if (s === 2) return sprite(ART.bud, 'plant', BUD_COLOR[pl.plant]);
+    return sprite(ART[pl.plant], 'plant');
+}
+function moonSvg(p) {
+    // Lit side: right while waxing, left while waning. k scales the terminator.
+    const r = 14, k = Math.cos(2 * Math.PI * p);
+    const waxing = p < 0.5;
+    const outer = waxing ? `M15 1 A${r} ${r} 0 0 1 15 29` : `M15 1 A${r} ${r} 0 0 0 15 29`;
+    const rx = Math.abs(k * r).toFixed(2);
+    const sweep = waxing ? (k > 0 ? 0 : 1) : (k > 0 ? 1 : 0);
+    const lit = p < 0.02 || p > 0.98 ? '' : `<path d="${outer} A${rx} ${r} 0 0 ${sweep} 15 1 Z" fill="#fdf6d8"/>`;
+    return `<svg class="moon" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="#2a3358" opacity=".85"/>${lit}</svg>`;
+}
+function shrineSvg(lit) {
+    return `<svg class="shrine" viewBox="0 0 92 78" aria-hidden="true">
+        <rect x="0" y="70" width="92" height="8" fill="#26402f"/>
+        <rect x="16" y="14" width="60" height="6" rx="2" fill="#d8343c"/><rect x="12" y="11" width="68" height="4" rx="2" fill="#a32228"/>
+        <rect x="22" y="26" width="48" height="4" fill="#d8343c"/>
+        <rect x="26" y="18" width="6" height="52" fill="#d8343c"/><rect x="60" y="18" width="6" height="52" fill="#d8343c"/>
+        <rect x="42" y="20" width="8" height="8" fill="#20202e"/>
+        <rect x="4" y="56" width="10" height="14" fill="#9aa3b5"/><rect x="2" y="52" width="14" height="5" fill="#6b7385"/>
+        <rect x="6" y="59" width="6" height="5" fill="${lit ? '#ffd27a' : '#4b5266'}"/>
+        <rect x="78" y="60" width="10" height="10" fill="#9aa3b5"/><rect x="80" y="54" width="3" height="6" fill="#9aa3b5"/><rect x="85" y="54" width="3" height="6" fill="#9aa3b5"/>
+        <rect x="80" y="63" width="6" height="2" fill="#d8343c"/>
+    </svg>`;
+}
+
+function render() {
+    const t = now(), h = t.getHours();
+    document.body.className = skyClass(h);
+    const p = moonPhase(t);
+    document.getElementById('when').textContent = `${DAYS[t.getDay()]} ${partOfDay(h)} · ${moonName(p)} · visit ${store.visits}`;
+
+    const visitors = presentVisitors(t);
+    let art = moonSvg(p) + shrineSvg(isEvening(h) || h < 8);
+    const stars = [[18, 70], [34, 44], [52, 76], [70, 30], [80, 60], [62, 86], [12, 58]];
+    if (!(h >= 8 && h < 17)) art += stars.map(([x, y], i) => `<span class="star" style="left:${x}%;top:${y}%;animation-delay:${i * 0.5}s"></span>`).join('');
+    if (visitors.includes('crow')) art += `<span class="visitor" style="right:40px;top:4px;width:22px;height:17px">${sprite(ART.crow, 'v')}</span>`;
+    if (visitors.includes('white fox')) art += `<span class="visitor" style="right:58px;bottom:6px;width:22px;height:22px">${sprite(ART.fox, 'v')}</span>`;
+    if (visitors.includes('moon rabbit')) art += `<span class="visitor" style="right:110px;bottom:6px;width:20px;height:18px">${sprite(ART.rabbit, 'v')}</span>`;
+    if (visitors.includes('frog')) art += `<span class="visitor" style="right:2px;bottom:2px;width:18px;height:12px">${sprite(ART.frog, 'v')}</span>`;
+    document.getElementById('scene-art').innerHTML = art;
+    document.querySelectorAll('#scene-art svg').forEach((s) => { s.style.width = '100%'; s.style.height = '100%'; });
+    document.querySelector('#scene-art .moon').style.cssText = 'position:absolute;right:100px;top:8px;width:28px;height:28px;';
+    document.querySelector('#scene-art .shrine').style.cssText = 'position:absolute;right:8px;bottom:0;width:84px;height:72px;';
+
+    // Text first.
+    document.getElementById('status').textContent = store.status;
+    document.getElementById('needs').textContent = needsLine();
+    const reading = document.getElementById('reading');
+    reading.innerHTML = '';
+    if (store.reading) {
+        const lines = store.reading === 'journal' ? journalText() : store.reading === 'shrine' ? shrineText(t) : shelfText();
+        const h2 = document.createElement('h2');
+        h2.textContent = store.reading === 'journal' ? 'Journal' : store.reading === 'shrine' ? 'The shrine' : 'Keepsake shelf';
+        reading.appendChild(h2);
+        for (const l of lines) { const el = document.createElement('p'); el.textContent = l; reading.appendChild(el); }
+    }
+    const since = document.getElementById('since');
+    since.innerHTML = '';
+    if (store.summary) {
+        const h2 = document.createElement('h2'); h2.textContent = store.summary.title; since.appendChild(h2);
+        const ul = document.createElement('ul');
+        for (const l of store.summary.lines) { const li = document.createElement('li'); li.textContent = l; ul.appendChild(li); }
+        since.appendChild(ul);
+    }
+
+    // Plots.
+    const plots = document.getElementById('plots');
+    plots.innerHTML = '';
+    store.plots.forEach((pl, i) => {
+        const card = document.createElement('div');
+        const s = stageOf(pl);
+        card.className = 'plot' + (pl.damp ? ' damp' : '') + (s === 3 ? ' bloom' : '');
+        const artEl = document.createElement('div');
+        artEl.className = 'art';
+        artEl.setAttribute('aria-hidden', 'true');
+        artEl.innerHTML = `<div class="bed"></div>${plantArt(pl)}${store.tanuki && store.tanuki.plot === i ? `<span class="napper">${sprite(ART.tanuki, 'nap')}</span>` : ''}`;
+        const label = document.createElement('p');
+        label.className = 'label';
+        label.textContent = plotLabel(pl, i);
+        const act = plotAction(pl, i);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `btn ${act.kind}`;
+        b.textContent = act.label;
+        b.setAttribute('aria-label', act.label);
+        b.setAttribute('data-fixed-primary', `moon-garden-plot-${i + 1}`);
+        b.onclick = act.fn;
+        card.append(artEl, label, b);
+        plots.appendChild(card);
+    });
+    plots.querySelectorAll('.napper svg').forEach((s) => { s.style.width = '100%'; s.style.height = '100%'; });
+
+    // Seeds.
+    const seeds = document.getElementById('seeds');
+    seeds.innerHTML = '';
+    const lead = document.createElement('p');
+    lead.className = 'lead';
+    lead.textContent = 'Your seed pouch never runs out. Choose which seed empty plots offer:';
+    seeds.appendChild(lead);
+    for (const name of unlocked()) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        const chosen = name === store.chosen;
+        b.className = 'btn' + (chosen ? ' chosen' : '');
+        const label = chosen ? `Seed ${name}, chosen` : `Seed ${name}`;
+        b.textContent = chosen ? `✓ ${name}` : name;
+        b.setAttribute('aria-label', label);
+        b.onclick = () => chooseSeed(name);
+        seeds.appendChild(b);
+    }
+
+    // Looking and greeting.
+    const looks = document.getElementById('looks');
+    looks.innerHTML = '';
+    const mk = (label, fn, cls) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn' + (cls ? ' ' + cls : '');
+        b.textContent = label; b.setAttribute('aria-label', label); b.onclick = fn;
+        looks.appendChild(b);
+    };
+    mk('Read journal', () => look('journal'));
+    mk('Look at the shrine', () => look('shrine'));
+    mk('Look at the shelf', () => look('shelf'));
+    for (const v of visitors) mk(`Greet the ${v}`, () => greet(v), 'greet');
+
+    // Shelf strip (visual summary; the full text is behind Look at the shelf).
+    const shelf = document.getElementById('shelf');
+    shelf.innerHTML = '';
+    const head = document.createElement('p');
+    head.textContent = `Keepsake shelf: ${plural(store.shelf.length, 'keepsake', 'keepsakes')}. Harvests: ${store.harvests}. Visits: ${store.visits}.`;
+    shelf.appendChild(head);
+    if (store.shelf.length) {
+        const items = document.createElement('div');
+        items.className = 'items';
+        for (const s of store.shelf) { const sp = document.createElement('span'); sp.className = 'item'; sp.textContent = s.item.replace(/^an? /, ''); items.appendChild(sp); }
+        shelf.appendChild(items);
+    }
+
+    // Fireflies (decoration only; their presence is also stated in text).
+    document.querySelectorAll('.firefly').forEach((f) => f.remove());
+    if (visitors.includes('fireflies')) {
+        for (let i = 0; i < 9; i++) {
+            const f = document.createElement('span');
+            f.className = 'firefly';
+            f.setAttribute('aria-hidden', 'true');
+            f.style.left = `${8 + ((i * 37) % 84)}vw`;
+            f.style.top = `${16 + ((i * 53) % 46)}vh`;
+            f.style.animationDelay = `${(i * 0.8) % 7}s`;
+            document.body.appendChild(f);
+        }
+    }
+}
+
+function syncArcadeStats() {
+    try {
+        const all = JSON.parse(localStorage.getItem('fox-arcade-stats') || '{}');
+        all.moonGarden = { visits: store.visits, harvests: store.harvests, keepsakes: store.shelf.length };
+        localStorage.setItem('fox-arcade-stats', JSON.stringify(all));
+    } catch (e) { /* ignore */ }
+}
+function commit() { touch(); save(); syncArcadeStats(); render(); }
+
+arrive();
+</script>
+</body>
+</html>
