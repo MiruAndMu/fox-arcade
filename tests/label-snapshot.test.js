@@ -44,6 +44,16 @@ const NEW_STATES = [
 ];
 const VIEWPORTS = ['phone', 'narrow'];
 
+// Sudoku deals a fresh random board on first load, and its backtracking
+// generator can take a different path under heavy CPU load even with a seeded
+// Math.random (seen when the test files run in parallel). Its cell labels are
+// therefore compared by FORMAT (row R column C, given N or empty), never by
+// which digits this particular board dealt. Every other label is compared exactly.
+const VOLATILE = [
+    [/^row ([1-9]) column ([1-9]) (given [1-9]|empty)$/, 'row $1 column $2 <given N or empty>'],
+];
+const stable = (label) => VOLATILE.reduce((l, [re, to]) => l.replace(re, to), label);
+
 async function record(browser, base, state, viewport) {
     const { context, page } = await H.newPage(browser, base, { viewport, time: FIXED_TIME });
     await page.goto(base + state.url, { waitUntil: 'load' });
@@ -104,9 +114,9 @@ test('every baseline label still exists (exactly, or with detail added after it)
         if (!now) { problems.push(`${key}: state no longer recorded`); continue; }
         const page = key.split('@')[0];
         for (const kind of ['interactive', 'labeled']) {
-            const have = new Set(now[kind]);
+            const have = new Set(now[kind].map(stable));
             for (const label of base[kind]) {
-                if (have.has(label)) continue;
+                if (have.has(stable(label))) continue;
                 const ch = changes.find((c) => c.from === label && (!c.page || c.page === page));
                 if (ch && have.has(ch.to)) continue;
                 problems.push(`${key} ${kind}: missing "${label}"${ch ? ` (expected change to "${ch.to}")` : ''}`);
