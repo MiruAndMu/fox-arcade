@@ -204,6 +204,26 @@ h1 {
     pointer-events: none;
     z-index: 100;
 }
+
+/* ═══ 2026-11 polish (CSS only, layout-neutral; no label or position changes):
+   a faint den sky behind the game, focus rings for keyboard guests, and calmer
+   motion for anyone whose device asks for it. ═══ */
+body {
+    background-image:
+        radial-gradient(1px 1px at 12% 9%, rgba(255,230,200,.38), transparent 70%),
+        radial-gradient(1px 1px at 81% 6%, rgba(255,230,200,.32), transparent 70%),
+        radial-gradient(1.5px 1.5px at 66% 23%, rgba(255,230,200,.24), transparent 70%),
+        radial-gradient(1px 1px at 28% 38%, rgba(255,230,200,.26), transparent 70%),
+        radial-gradient(1px 1px at 91% 47%, rgba(255,230,200,.24), transparent 70%),
+        radial-gradient(1px 1px at 7% 63%, rgba(255,230,200,.22), transparent 70%),
+        radial-gradient(ellipse 120% 40% at 50% 100%, rgba(244,132,95,.07), transparent 70%);
+    background-repeat: no-repeat;
+}
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid #ffd700; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+.nav a::before { content: '\2190  '; } /* match the arrow the other games already show */
 </style>
 </head>
 <body>
@@ -1598,6 +1618,7 @@ function submitGuess() {
         const alreadyTried = rejectedWords.includes(guess);
         if (!alreadyTried) {
             rejectedWords.push(guess);
+            saveToday();
         }
         // Persistent message — stays until next keypress (no auto-clear timer)
         showMessage(alreadyTried ? `${guess} is not a word — try something different` : `${guess} not in word list — row cleared`);
@@ -1620,6 +1641,7 @@ function submitGuess() {
 
     const result = scoreGuess(guess, answer);
     guessHistory.push({ guess, result });
+    saveToday();
     const row = currentRow;
 
     revealRow(row, result, guess, () => {
@@ -1909,12 +1931,68 @@ document.addEventListener('touchend', () => {
     setTimeout(() => { if (document.activeElement !== _gi) _gi.focus(); }, 80);
 }, { passive: true });
 
+// --- Today's progress (2026-11 polish) ---
+// Guesses are saved as they are submitted, so a reload or a discarded Chrome tab
+// brings back today's board instead of a blank one, and a finished day shows its
+// result instead of replaying a word already known (stats are never counted twice).
+// Cells and keys keep exactly the same label formats as during play.
+const TODAY_KEY = 'fox-wordle-today';
+function wordleDayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+function saveToday() {
+    try {
+        localStorage.setItem(TODAY_KEY, JSON.stringify({ date: wordleDayKey(), answer, guesses, rejected: rejectedWords }));
+    } catch (e) { /* storage blocked: play continues unsaved */ }
+}
+function restoreToday() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(TODAY_KEY) || 'null'); } catch (e) { saved = null; }
+    if (!saved || saved.date !== wordleDayKey() || saved.answer !== answer || !Array.isArray(saved.guesses)) return false;
+    rejectedWords = Array.isArray(saved.rejected) ? saved.rejected.slice() : [];
+    for (const guess of saved.guesses.slice(0, 6)) {
+        const row = guesses.length;
+        const result = scoreGuess(guess, answer);
+        guesses.push(guess);
+        guessHistory.push({ guess, result });
+        for (let c = 0; c < 5; c++) {
+            const cell = document.getElementById(`cell-${row}-${c}`);
+            const status = result[c] === 'correct' ? 'Green' : result[c] === 'present' ? 'Yellow' : 'Gray';
+            cell.textContent = guess[c];
+            cell.className = 'cell ' + result[c];
+            cell.setAttribute('aria-label', `Row ${row + 1} Column ${c + 1} Letter ${guess[c]} ${status}`);
+            const keyEl = document.getElementById(`key-${guess[c]}`);
+            if (!keyEl) continue;
+            if (result[c] === 'correct') keyEl.className = 'key correct';
+            else if (result[c] === 'present' && !keyEl.classList.contains('correct')) keyEl.className = 'key present';
+            else if (result[c] === 'absent' && !keyEl.classList.contains('correct') && !keyEl.classList.contains('present')) keyEl.className = 'key absent';
+        }
+    }
+    const n = guesses.length;
+    const won = guesses.includes(answer);
+    if (won || n >= 6) {
+        gameOver = true;
+        currentRow = n - 1;
+        currentCol = 5;
+        showMessage(won ? `Today's word is solved in ${n}. New word tomorrow.` : `Today's word was ${answer}. New word tomorrow.`);
+        updateAssist(won ? 'Puzzle solved' : 'Puzzle complete');
+    } else if (n || rejectedWords.length) {
+        currentRow = n;
+        currentCol = 0;
+        if (n) showMessage(`Welcome back: ${n} ${n === 1 ? 'guess' : 'guesses'} restored`, 4000);
+        updateAssist(n ? `${n} ${n === 1 ? 'guess' : 'guesses'} restored` : '');
+    }
+    return true;
+}
+
 // --- Init ---
 answer = getDailyWord();
 buildGrid();
 buildKeyboard();
 showStats();
 updateAssist();
+restoreToday();
 </script>
 
 </body>

@@ -414,6 +414,25 @@ h1 {
     height: 1px;
     overflow: hidden;
 }
+
+/* ═══ 2026-11 polish (CSS only, layout-neutral; no label or position changes):
+   a faint den sky behind the game, focus rings for keyboard guests, and calmer
+   motion for anyone whose device asks for it. ═══ */
+body {
+    background-image:
+        radial-gradient(1px 1px at 12% 9%, rgba(255,230,200,.38), transparent 70%),
+        radial-gradient(1px 1px at 81% 6%, rgba(255,230,200,.32), transparent 70%),
+        radial-gradient(1.5px 1.5px at 66% 23%, rgba(255,230,200,.24), transparent 70%),
+        radial-gradient(1px 1px at 28% 38%, rgba(255,230,200,.26), transparent 70%),
+        radial-gradient(1px 1px at 91% 47%, rgba(255,230,200,.24), transparent 70%),
+        radial-gradient(1px 1px at 7% 63%, rgba(255,230,200,.22), transparent 70%),
+        radial-gradient(ellipse 120% 40% at 50% 100%, rgba(244,132,95,.07), transparent 70%);
+    background-repeat: no-repeat;
+}
+button:focus-visible, a:focus-visible, [tabindex]:focus-visible { outline: 2px solid #ffd700; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
 </style>
 </head>
 <body>

@@ -200,4 +200,29 @@ async function tap(page, label) {
     return n.text;
 }
 
-module.exports = { playwright, ROOT, VIEWPORTS, startServer, newPage, screen, screenNodes, tap, matchLabel, normalize };
+// Label hygiene for Heartbeat's matcher. Every tappable label must start with a
+// stable prefix (the text before its first comma) that no other node on the
+// screen starts with, and no tappable label may equal or prefix another.
+function labelProblems(nodes) {
+    const out = [];
+    const taps = nodes.filter((n) => n.clickable).map((n) => normalize(n.text));
+    const all = nodes.map((n) => normalize(n.text));
+    for (let i = 0; i < taps.length; i++) {
+        for (let j = 0; j < taps.length; j++) {
+            if (i !== j && taps[j].startsWith(taps[i])) out.push(`"${taps[i]}" ${taps[i] === taps[j] ? 'duplicates' : 'is a prefix of'} "${taps[j]}"`);
+        }
+        const base = taps[i].split(',')[0];
+        const clash = all.filter((t) => t !== taps[i] && t.startsWith(base));
+        for (const c of clash) out.push(`stable prefix "${base}" of "${taps[i]}" is shared by "${c.slice(0, 60)}"`);
+    }
+    return [...new Set(out)];
+}
+
+// Every tappable element must sit fully inside the viewport (no fold-clamping).
+async function offscreenTargets(page) {
+    const vp = page.viewportSize();
+    return (await screenNodes(page)).filter((n) => n.clickable && (n.y < 0 || n.y + n.h > vp.height || n.x < 0 || n.x + n.w > vp.width))
+        .map((n) => `${n.text} (y ${Math.round(n.y)}-${Math.round(n.y + n.h)} of ${vp.height})`);
+}
+
+module.exports = { labelProblems, offscreenTargets, playwright, ROOT, VIEWPORTS, startServer, newPage, screen, screenNodes, tap, matchLabel, normalize };
