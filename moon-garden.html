@@ -75,7 +75,9 @@ body.day .scene .star, body.day .scene .moon { opacity: .25; }
 .plot.bloom { border-color: rgba(255,215,0,.55); box-shadow: 0 0 14px rgba(255,215,0,.12); }
 .plot .art .napper { position: absolute; right: 2px; bottom: 2px; width: 30px; height: 18px; z-index: 2; }
 .plot .label { font-size: 11px; line-height: 1.3; color: #dfe6f2; }
-.plot button { margin-top: auto; }
+.plot .acts { margin-top: auto; display: flex; gap: 4px; }
+.plot .acts .btn:first-child { flex: 1; }
+.btn.dig { flex: 0 0 auto; min-width: 44px; padding: 5px 6px; font-weight: normal; color: #d8c8b4; border-color: rgba(216,200,180,.4); background: #1c2236; }
 
 .btn {
     font-family: inherit; cursor: pointer;
@@ -236,6 +238,7 @@ function blankStore(now) {
         journal: [],
         summary: null,           // arrival summary for the current visit
         status: '', reading: null, greeted: {},
+        dug: {},                 // plot index -> { plant, gp, day }: put it back the same day
     };
 }
 function readStore(now) {
@@ -381,6 +384,15 @@ function plotAction(pl, i) {
     if (stageOf(pl) === 3) return { label: `Harvest plot ${n}`, kind: 'harvest', fn: () => harvest(i) };
     return { label: `Water plot ${n}`, kind: 'water', fn: () => water(i) };
 }
+// A second, smaller button: dig up a growing plant (never a bloom: harvest that),
+// or put a plant dug up today back exactly as it was.
+function plotSecond(pl, i) {
+    const n = i + 1;
+    if (pl.plant && stageOf(pl) < 3) return { label: `Dig up plot ${n}`, text: 'dig', fn: () => digUp(i) };
+    const d = store.dug[i];
+    if (!pl.plant && d && d.day === dayKey(now())) return { label: `Put the ${d.plant} back in plot ${n}`, text: 'undo', fn: () => putBack(i) };
+    return null;
+}
 function presentVisitors(t) {
     const today = dayKey(t);
     const list = store.visitors.day === today ? [...store.visitors.list] : [];
@@ -448,9 +460,30 @@ function plant(i) {
     const pl = store.plots[i];
     if (pl.plant) { store.status = `Plot ${i + 1} already has ${pl.plant}.`; return commit(); }
     pl.plant = store.chosen; pl.gp = 0;
+    delete store.dug[i];
     const t = nightsToBloom(pl);
     store.status = `You planted ${store.chosen} in plot ${i + 1}. ${pl.damp ? 'The soil is already damp.' : `Tap Water plot ${i + 1} to help it.`} With water it blooms in about ${plural(t.watered, 'night', 'nights')}.`;
     log(`You planted ${store.chosen} in plot ${i + 1}.`);
+    commit();
+}
+function digUp(i) {
+    const pl = store.plots[i], n = i + 1;
+    if (!pl.plant) { store.status = `Plot ${n} is already empty.`; return commit(); }
+    if (stageOf(pl) === 3) { store.status = `The ${pl.plant} in plot ${n} is in bloom. Tap Harvest plot ${n} instead.`; return commit(); }
+    const was = pl.plant;
+    store.dug[i] = { plant: was, gp: pl.gp, day: dayKey(now()) };
+    pl.plant = null; pl.gp = 0;
+    store.status = `You gently dug up the ${was} in plot ${n} and tucked it back in your seed pouch. The soil stays ${pl.damp ? 'damp' : 'dry'}, ready for a new seed: Plant ${store.chosen} in plot ${n}, or choose another seed first. Changed your mind? Put the ${was} back in plot ${n}.`;
+    log(`You dug up the ${was} in plot ${n} to make room for something else.`);
+    commit();
+}
+function putBack(i) {
+    const pl = store.plots[i], n = i + 1, d = store.dug[i];
+    if (!d || pl.plant) { store.status = pl.plant ? `Plot ${n} already has ${pl.plant}.` : `Nothing to put back in plot ${n}.`; return commit(); }
+    pl.plant = d.plant; pl.gp = d.gp;
+    delete store.dug[i];
+    store.status = `You put the ${pl.plant} back in plot ${n}, just as it was: ${STAGES[stageOf(pl)]}.`;
+    log(`You put the ${pl.plant} back in plot ${n}.`);
     commit();
 }
 function harvest(i) {
@@ -704,7 +737,20 @@ function render() {
         b.setAttribute('aria-label', act.label);
         b.setAttribute('data-fixed-primary', `moon-garden-plot-${i + 1}`);
         b.onclick = act.fn;
-        card.append(artEl, label, b);
+        const acts = document.createElement('div');
+        acts.className = 'acts';
+        acts.appendChild(b);
+        const second = plotSecond(pl, i);
+        if (second) {
+            const d = document.createElement('button');
+            d.type = 'button';
+            d.className = 'btn dig';
+            d.textContent = second.text;
+            d.setAttribute('aria-label', second.label);
+            d.onclick = second.fn;
+            acts.appendChild(d);
+        }
+        card.append(artEl, label, acts);
         plots.appendChild(card);
     });
     plots.querySelectorAll('.napper svg').forEach((s) => { s.style.width = '100%'; s.style.height = '100%'; });

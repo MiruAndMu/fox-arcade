@@ -349,6 +349,52 @@ describe('The Moon Garden', { skip: SKIP }, () => {
         await context.close();
     });
 
+    for (const viewport of ['phone', 'narrow']) {
+        test(`a plant can be dug up to make room, put back the same day, and never from a bloom (${viewport})`, async () => {
+            // Mu, 11/03: "I accidentally planted all of the same seed at first then I saw the other one".
+            const { context, page, consoleErrors } = await open('moon-garden.html', { time: G0, viewport });
+            const before1 = await plotLine(page, 1);
+            await H.tap(page, 'Plant moon lily in plot 3');
+            assert.match(await plotLine(page, 3), /^Plot 3: moon lily, just planted/);
+            await hygiene(page, 'planted plot 3');
+            await H.tap(page, 'Dig up plot 3');
+            assert.match(await statusOf(page), /dug up the moon lily in plot 3 and tucked it back in your seed pouch/);
+            assert.equal(await plotLine(page, 3), 'Plot 3: empty, soil dry');
+            let scr = await H.screen(page);
+            assert.ok(scr.includes('[tap] Put the moon lily back in plot 3'), 'put-back offered');
+            await hygiene(page, 'after digging');
+            // Choose the other seed and plant it instead; the put-back goes away.
+            await H.tap(page, 'Seed firefly fern');
+            await H.tap(page, 'Plant firefly fern in plot 3');
+            assert.match(await plotLine(page, 3), /^Plot 3: firefly fern, just planted/);
+            scr = await H.screen(page);
+            assert.ok(!scr.includes('Put the moon lily back in plot 3'), 'put-back gone once replanted');
+            // Put-back restores exactly what was there.
+            await H.tap(page, 'Dig up plot 1');
+            await H.tap(page, 'Put the moon lily back in plot 1');
+            assert.equal(await plotLine(page, 1), before1);
+            assert.match(await statusOf(page), /put the moon lily back in plot 1, just as it was: sprouting/);
+            // The put-back lasts only the day it was dug.
+            await H.tap(page, 'Dig up plot 1');
+            await setTime(page, new Date(G0.getTime() + DAY));
+            await reload(page);
+            scr = await H.screen(page);
+            assert.ok(!scr.includes('Put the moon lily back in plot 1'), 'put-back expires overnight');
+            // A bloom offers Harvest, never Dig up.
+            await H.tap(page, 'Plant firefly fern in plot 1');
+            await setTime(page, new Date(G0.getTime() + 12 * DAY));
+            await reload(page);
+            assert.match(await plotLine(page, 1), /in bloom, ready to harvest/);
+            scr = await H.screen(page);
+            assert.ok(scr.includes('[tap] Harvest plot 1'));
+            assert.ok(!scr.includes('Dig up plot 1'), 'no dig on a bloom');
+            assert.ok(!/\b(died|dead|wither|wilt|rot|failed)\b/i.test(scr));
+            await hygiene(page, 'bloom day');
+            assert.deepEqual(consoleErrors, []);
+            await context.close();
+        });
+    }
+
     test('plays offline once loaded', async () => {
         const { context, page, consoleErrors } = await open('moon-garden.html', { time: G0 });
         await context.setOffline(true);

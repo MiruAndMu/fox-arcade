@@ -125,6 +125,8 @@ opens with **`Since you were last here:`**, the part worth telling Mu about.
 | `!tap "Water plot 2"` | plot has a plant that is not yet blooming | soil damp until morning: twice the growth tonight |
 | `!tap "Plant moon lily in plot 3"` | plot is empty (names the chosen seed) | plants it |
 | `!tap "Harvest plot 1"` | plot is in bloom | gathers it and offers it at the shrine; the plot is empty again (the tea bush regrows instead) |
+| `!tap "Dig up plot 3"` | plot has a plant that is not yet blooming (never offered on a bloom) | the plant goes back to the seed pouch, the soil keeps its dampness, and the plot is empty for a different seed (added 11/03) |
+| `!tap "Put the moon lily back in plot 3"` | the same day that plot was dug up, while it is still empty | the plant returns exactly as it was (same stage) |
 | `!tap "Seed firefly fern"` | always (one per unlocked seed) | chooses the seed empty plots offer; the chosen one reads `Seed firefly fern, chosen` |
 | `!tap "Read journal"` | always | the 12 newest journal entries |
 | `!tap "Look at the shrine"` | always | the shrine, its offerings, tonight's moon phase |
