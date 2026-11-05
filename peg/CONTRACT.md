@@ -27,4 +27,5 @@
 - **pegs.<colour>[].x/y/w/h**: where that colour's peg sprite for hole n goes: its top-left corner and size, in board-image pixels. The sprite is already cut by the board where the peg sinks into the hole, and carries its own soft shadow, so the page simply stacks `<img>`s absolutely over the board image. Peg colour is part of a peg's identity: a peg keeps its colour when it jumps (draw the same colour's sprite at the landing hole).
 - **Cow** pegs come in two colours (`cream`, `black`); the starting layout alternates by a fixed pattern the game owns. **Fox** pegs are all `orange` (white tips).
 - **turntable.src**: a horizontal strip of `frames` frames (a full 360° turn of the full board with pegs), for the title/board-choice screen. Respect `prefers-reduced-motion` (show frame 0 still).
+- **Stack sprites in hole order 1 → 15** (hole 1 is at the back, 15 at the front): back pegs first so front pegs overlap them (e.g. `z-index: n`). A hopping peg sits above all of them while it moves.
 - Selection glow, hop animation and hint highlights are the page's job (CSS), not rendered.
