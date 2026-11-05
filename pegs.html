@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a1a2e">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<title>Peg Boards</title>
+<style>
+/* HB-001: contain accidental native pull-to-refresh; normal scrolling remains. */
+html, body { overscroll-behavior-y: contain; }
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root {
+    --bg: #1a1a2e; --card: #16213e; --edge: #0f3460; --fox: #f4845f;
+    --accent: #e94560; --gold: #ffd700; --cream: #fff4e8; --muted: #8aa0b6;
+    --mint: #7fffd4;
+}
+body {
+    background: radial-gradient(ellipse at 50% -10%, #2b2645 0%, var(--bg) 55%) fixed, var(--bg);
+    color: #eee;
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-bottom: 92px; /* room above the fixed dock */
+}
+body.s-home { padding-bottom: 16px; }
+
+/* The status line is first in the DOM (what Heartbeat reads first); the nav row is
+   drawn above it with flex order. */
+.nav { order: 0; width: min(96vw, 470px); height: 30px; padding: 8px 4px 0; display: flex; justify-content: space-between; align-items: baseline; }
+.nav a { color: var(--fox); text-decoration: none; font-size: 14px; }
+.nav a::before { content: '\2190  '; }
+.nav a:hover { color: #ffa07a; text-shadow: 0 0 8px #f4845f88; }
+.nav .title { color: var(--fox); font-size: 13px; font-weight: bold; letter-spacing: 3px; text-shadow: 0 0 12px rgba(244,132,95,.45); }
+
+.status {
+    order: 1;
+    width: min(94vw, 460px);
+    min-height: 95px; /* five lines: the board below keeps its size from tap to tap */
+    margin-top: 4px;
+    padding: 6px 10px;
+    border: 1px solid rgba(244,132,95,0.35);
+    border-radius: 10px;
+    background: rgba(15, 52, 96, 0.35);
+    color: var(--cream);
+    font-size: 12px;
+    line-height: 1.35;
+}
+.status.over { border-color: rgba(255,215,0,.7); box-shadow: 0 0 14px rgba(255,215,0,.15); }
+.banner {
+    order: 2; width: min(94vw, 460px); margin-top: 5px; padding: 3px 8px; border-radius: 8px;
+    background: linear-gradient(90deg, rgba(255,215,0,.16), rgba(244,132,95,.16));
+    border: 1px dashed rgba(255,215,0,.55); color: var(--gold); font-size: 11px; line-height: 1.3; text-align: center;
+}
+.banner[hidden] { display: none; }
+.view { order: 3; width: min(96vw, 470px); display: flex; flex-direction: column; align-items: center; }
+.notes { order: 4; width: min(94vw, 460px); margin-top: 12px; font-size: 11px; color: var(--muted); line-height: 1.5; }
+.notes p + p { margin-top: 5px; }
+.notes .rec { color: #d9c9b6; }
+footer { order: 5; margin: 18px 0 4px; color: #3a3a5a; font-size: 11px; letter-spacing: 1.5px; }
+
+/* ── Board ─────────────────────────────────────────────────────────────────── */
+.board {
+    position: relative; flex: none; margin: 6px auto 0;
+    border-radius: 16px;
+    background: radial-gradient(ellipse at 50% 60%, rgba(244,132,95,.10), rgba(15,52,96,.12) 60%, transparent 75%);
+}
+.board > .art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+.board > .clip { position: absolute; inset: 0; overflow: hidden; border-radius: 16px; pointer-events: none; }
+.board .board-img { position: absolute; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.board .peg { position: absolute; pointer-events: none; user-select: none; -webkit-user-drag: none; transition: filter .2s; }
+.board .peg.fb { border-radius: 50%; box-shadow: 0 5px 5px -2px rgba(0,0,0,.55), inset 0 -3px 4px rgba(0,0,0,.25); }
+.peg.fb.cream  { background: radial-gradient(circle at 36% 30%, #ffffff 0 12%, #f7ead2 34%, #d8c39c 78%, #b59a6c 100%); }
+.peg.fb.black  { background: radial-gradient(circle at 36% 30%, #8a8a8a 0 10%, #3a3a3a 34%, #141414 78%, #000 100%); }
+.peg.fb.orange { background: radial-gradient(circle at 36% 30%, #ffffff 0 16%, #ffd2b8 24%, #f4845f 52%, #c4552f 88%, #8f3519 100%); }
+.peg.glow { filter: drop-shadow(0 0 3px var(--gold)) drop-shadow(0 0 9px rgba(255,215,0,.75)); }
+.peg.hop { animation: hop .34s cubic-bezier(.3,.7,.4,1); z-index: 40 !important; } /* above every resting peg */
+@keyframes hop {
+    0%   { transform: translate(var(--dx), var(--dy)); }
+    45%  { transform: translate(calc(var(--dx) * .5), calc(var(--dy) * .5 - var(--lift))); }
+    100% { transform: translate(0, 0); }
+}
+.peg.vanish { animation: vanish .36s ease-in forwards; }
+@keyframes vanish { to { opacity: 0; transform: translateY(8px) scale(.55); } }
+
+.board .hole {
+    position: absolute; width: 44px; height: 44px; transform: translate(-50%, -50%);
+    border-radius: 50%; border: 0; background: transparent; cursor: pointer; z-index: 60;
+    -webkit-tap-highlight-color: transparent; font: inherit; color: transparent;
+}
+.board .hole:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.board .hole:active { background: rgba(255,244,232,.12); }
+.board .hole.sel { box-shadow: 0 0 0 2px rgba(255,215,0,.9), 0 0 16px rgba(255,215,0,.55); }
+.board .hole.land { box-shadow: inset 0 0 0 2px rgba(255,215,0,.7); animation: beckon 1.2s ease-in-out infinite; }
+.board .hole.hint { box-shadow: 0 0 0 3px rgba(127,255,212,.85), 0 0 14px rgba(127,255,212,.5); }
+.board .hole.begin:hover, .board .hole.begin:focus-visible { box-shadow: inset 0 0 0 2px rgba(244,132,95,.8); }
+.board .hole.ro { pointer-events: none; cursor: default; }
+/* People tap what they see: a peg's head or shank. This layer sits under the hole
+   buttons (so Heartbeat's labelled taps keep priority) and over the art. */
+.board .heads { position: absolute; inset: 0; z-index: 50; -webkit-tap-highlight-color: transparent; }
+@keyframes beckon { 0%, 100% { background: rgba(255,215,0,.05); } 50% { background: rgba(255,215,0,.22); } }
+
+/* ── Moves list ────────────────────────────────────────────────────────────── */
+.below { width: 100%; margin-top: 6px; }
+.moves { height: 205px; }
+.moves-head { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.3; margin-bottom: 5px; min-height: 29px; }
+.move-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.move {
+    min-height: 38px; padding: 3px 2px; border-radius: 10px; cursor: pointer;
+    border: 1px solid rgba(244,132,95,.5); background: linear-gradient(160deg, #1c2b4f, var(--card));
+    color: var(--cream); font-family: inherit; font-size: 13px; font-weight: bold; line-height: 1.1;
+}
+.move small { display: block; font-size: 10px; font-weight: normal; color: var(--muted); }
+.move:active { transform: scale(.96); }
+.move.mine { border-color: rgba(255,215,0,.85); }
+.move.suggested { border-color: var(--mint); box-shadow: 0 0 12px rgba(127,255,212,.35); }
+.over { text-align: center; }
+.over .copy {
+    width: 100%; min-height: 44px; border-radius: 12px; cursor: pointer; font-family: inherit; font-size: 14px; font-weight: bold;
+    border: 1px solid rgba(255,215,0,.6); color: #1a1a2e; background: linear-gradient(135deg, var(--gold), var(--fox));
+}
+.over .code { margin-top: 6px; font-size: 13px; color: var(--gold); letter-spacing: .5px; word-break: break-all; user-select: all; }
+.over .verdict { margin-top: 6px; font-size: 12px; color: var(--cream); line-height: 1.4; }
+.over .rec { margin-top: 5px; font-size: 11px; color: #d9c9b6; line-height: 1.4; }
+.caption { font-size: 11px; color: var(--muted); text-align: center; line-height: 1.4; }
+.steps { list-style: none; font-size: 11px; color: var(--muted); line-height: 1.45; columns: 2; column-gap: 12px; }
+.steps li.now { color: var(--gold); }
+
+/* ── Home ──────────────────────────────────────────────────────────────────── */
+.pick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 8px; }
+.pick-card {
+    position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 8px 6px 8px; border-radius: 16px; cursor: pointer; font-family: inherit; color: var(--cream);
+    border: 1px solid var(--edge); background: linear-gradient(160deg, #1e2a4d 0%, var(--card) 70%);
+    box-shadow: 0 4px 14px rgba(0,0,0,.35);
+}
+.pick-card:active { transform: scale(.97); }
+.pick-card.cow { border-color: rgba(255,244,232,.35); }
+.pick-card.fox { border-color: rgba(244,132,95,.55); }
+.pick-card .turn, .pick-card .mini { width: 100%; max-width: 160px; aspect-ratio: 1 / 1; position: relative; }
+.pick-card .turn { background-repeat: no-repeat; background-position-x: 0%; animation: turn 7s infinite; }
+@keyframes turn { from { background-position-x: 0%; } to { background-position-x: 100%; } }
+.pick-card .mini .board { margin: 0; }
+.pick-card .name { font-size: 15px; font-weight: bold; color: var(--fox); letter-spacing: .5px; }
+.pick-card.cow .name { color: var(--cream); }
+.pick-card .sub { font-size: 10px; color: var(--muted); }
+.home-lines { width: 100%; margin-top: 8px; font-size: 11.5px; line-height: 1.45; color: #dfe6f2; text-align: center; }
+.home-lines .match { color: var(--gold); font-weight: bold; }
+.home-row { display: flex; gap: 6px; width: 100%; margin-top: 8px; }
+.home-row input {
+    flex: 1; min-width: 0; min-height: 44px; padding: 6px 10px; border-radius: 10px; font-family: inherit; font-size: 13px;
+    color: var(--cream); background: #0f1830; border: 1px solid var(--edge); text-transform: uppercase;
+}
+.home-row input::placeholder { color: #55627a; text-transform: none; }
+.btn {
+    font-family: inherit; cursor: pointer; border-radius: 10px; border: 1px solid rgba(244,132,95,.55);
+    background: #16213e; color: var(--fox); font-size: 12px; font-weight: bold; min-height: 44px; padding: 5px 10px; line-height: 1.15;
+}
+.btn.wide { width: 100%; margin-top: 6px; }
+.btn.gold { color: #1a1a2e; border-color: rgba(255,215,0,.7); background: linear-gradient(135deg, var(--gold), var(--fox)); }
+
+/* ── Dock ──────────────────────────────────────────────────────────────────── */
+.dock {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 80;
+    display: flex; gap: 8px; justify-content: center;
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(26,26,46,0.98) 70%, rgba(26,26,46,0));
+}
+.dock button {
+    display: none; flex: 1; max-width: 150px; min-height: 52px; padding: 4px 4px;
+    border-radius: 14px; border: 1px solid rgba(244,132,95,.5);
+    font-family: inherit; font-size: 13px; font-weight: bold; letter-spacing: .3px; line-height: 1.1;
+    cursor: pointer; background: #16213e; color: var(--fox);
+}
+.dock button.primary { background: linear-gradient(135deg, var(--fox), var(--accent)); color: #fff8f0; box-shadow: 0 4px 16px rgba(244,132,95,.3); }
+body.s-home .dock { display: none; }
+body.s-play .dock .d-play, body.s-start .dock .d-start, body.s-replay .dock .d-replay { display: block; }
+
+@media (prefers-reduced-motion: reduce) {
+    .peg.hop, .peg.vanish, .board .hole.land, .pick-card .turn { animation: none !important; }
+    .peg.vanish { display: none; }
+    .board .peg { transition: none; }
+}
+</style>
+<style>@view-transition { navigation: auto; }</style>
+</head>
+<body class="s-home">
+<!-- Read first: the result of the last tap and the whole board state, in words. -->
+<div class="status" id="status" role="status" aria-live="polite" aria-atomic="true"></div>
+<p class="banner" id="banner" hidden></p>
+<div class="nav"><a href="index.html" aria-label="Back to Fox Arcade">Back to Arcade</a><span class="title" aria-hidden="true">PEG BOARDS</span></div>
+<main class="view" id="view"></main>
+<section class="notes" id="notes"></section>
+<footer>built with love by cow &amp; fox</footer>
+
+<div class="dock" id="dock">
+    <button type="button" class="d-play primary" data-act="hint" data-fixed-primary="pegs-hint" aria-label="Hint">Hint</button>
+    <button type="button" class="d-play" data-act="undo" data-fixed-primary="pegs-undo" aria-label="Undo">Undo</button>
+    <button type="button" class="d-play" data-act="restart" data-fixed-primary="pegs-restart" aria-label="Restart">Restart</button>
+    <button type="button" class="d-play" data-act="new" data-fixed-primary="pegs-new-game" aria-label="New game">New game</button>
+    <button type="button" class="d-start" data-act="boards" data-fixed-primary="pegs-back-to-boards" aria-label="Back to boards">Back to boards</button>
+    <button type="button" class="d-replay" data-act="prev" data-fixed-primary="pegs-previous-step" aria-label="Previous step">Previous step</button>
+    <button type="button" class="d-replay primary" data-act="next" data-fixed-primary="pegs-next-step" aria-label="Next step">Next step</button>
+    <button type="button" class="d-replay" data-act="playstart" data-fixed-primary="pegs-play-this-start" aria-label="Play this start">Play this start</button>
+    <button type="button" class="d-replay" data-act="endreplay" data-fixed-primary="pegs-end-replay" aria-label="End replay">End replay</button>
+</div>
+
+<!-- The rules engine: pure, no DOM. tests/pegs-rules.test.js loads this exact block
+     and checks it (move table from geometry, the solver against brute force, the
+     rematch-code round trip and checksum). -->
+<script id="peg-rules">
+var PegRules = (function () {
+    'use strict';
+    // Holes 1..15 in 5 rows: row 1 = hole 1 (the apex, at the back of the board),
+    // row 2 = 2-3, row 3 = 4-6, row 4 = 7-10, row 5 = 11-15, each row left to right.
+    const ROWS = 5, HOLES = 15, FULL = (1 << HOLES) - 1;
+    const ROW = [0], POS = [0];
+    for (let r = 1; r <= ROWS; r++) for (let p = 1; p <= r; p++) { ROW.push(r); POS.push(p); }
+    function holeAt(r, p) { return (r >= 1 && r <= ROWS && p >= 1 && p <= r) ? r * (r - 1) / 2 + p : 0; }
+    // The three lattice lines, both ways: along a row, and the two diagonals.
+    const DIRS = [[0, -1], [0, 1], [-1, -1], [-1, 0], [1, 0], [1, 1]];
+    const JUMPS = [];
+    for (let n = 1; n <= HOLES; n++) {
+        for (const [dr, dp] of DIRS) {
+            const over = holeAt(ROW[n] + dr, POS[n] + dp), to = holeAt(ROW[n] + 2 * dr, POS[n] + 2 * dp);
+            if (over && to) JUMPS.push(Object.freeze({ from: n, over, to }));
+        }
+    }
+    JUMPS.sort((a, b) => a.from - b.from || a.to - b.to);
+    Object.freeze(JUMPS);
+
+    const bit = (n) => 1 << (n - 1);
+    const has = (mask, n) => (mask & bit(n)) !== 0;
+    function count(mask) { let c = 0; for (let m = mask; m; m &= m - 1) c++; return c; }
+    function jumpBetween(from, to) { return JUMPS.find((j) => j.from === from && j.to === to) || null; }
+    function isLegal(mask, j) { return !!j && has(mask, j.from) && has(mask, j.over) && !has(mask, j.to); }
+    function legalMoves(mask) { return JUMPS.filter((j) => isLegal(mask, j)); }
+    function apply(mask, j) { return (mask & ~bit(j.from) & ~bit(j.over)) | bit(j.to); }
+    function startMask(start) { return FULL & ~bit(start); }
+
+    // Exact solver: the fewest pegs reachable from a position with best play.
+    // 2^15 positions, memoized; a position with no jump scores its peg count.
+    const BEST = new Int8Array(1 << HOLES).fill(-1);
+    function best(mask) {
+        if (BEST[mask] >= 0) return BEST[mask];
+        let v = 99;
+        for (const j of JUMPS) {
+            if (!isLegal(mask, j)) continue;
+            const b = best(apply(mask, j));
+            if (b < v) v = b;
+        }
+        if (v === 99) v = count(mask);
+        BEST[mask] = v;
+        return v;
+    }
+    // The first legal jump (in Moves-list order) that keeps the best result in reach:
+    // a one-peg finish when one is possible, otherwise the fewest pegs possible.
+    function hint(mask) {
+        const target = best(mask);
+        for (const j of legalMoves(mask)) if (best(apply(mask, j)) === target) return j;
+        return null;
+    }
+
+    // ── Rematch codes ──────────────────────────────────────────────────────────
+    // Bytes: [version 1] [board<<4 | start-1] [one byte per jump: from-1<<4 | to-1]
+    // [CRC-16/CCITT hi, lo]; written in Crockford base32 (case-free, no I L O U),
+    // grouped by 4, after "PEG-". The jumped hole is implied by from and to.
+    const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    const BOARDS = ['cow', 'fox'];
+    const pad2 = (n) => String(n).padStart(2, '0');
+    function crc16(bytes) {
+        let c = 0xFFFF;
+        for (const b of bytes) {
+            c ^= b << 8;
+            for (let i = 0; i < 8; i++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF;
+        }
+        return c;
+    }
+    function toBase32(bytes) {
+        let out = '', val = 0, bits = 0;
+        for (const b of bytes) {
+            val = (val << 8) | b; bits += 8;
+            while (bits >= 5) { out += ALPHA[(val >>> (bits - 5)) & 31]; bits -= 5; }
+            val &= (1 << bits) - 1;
+        }
+        if (bits > 0) out += ALPHA[(val << (5 - bits)) & 31];
+        return out;
+    }
+    function fromBase32(s) {
+        const out = [];
+        let val = 0, bits = 0;
+        for (const ch of s) {
+            const v = ALPHA.indexOf(ch);
+            if (v < 0) return null;
+            val = (val << 5) | v; bits += 5;
+            if (bits >= 8) { out.push((val >>> (bits - 8)) & 255); bits -= 8; }
+            val &= (1 << bits) - 1;
+        }
+        if (bits >= 5 || val !== 0) return null; // an extra symbol, or stray padding bits
+        return out;
+    }
+    function encode(game) {
+        const bytes = [1, (BOARDS.indexOf(game.board) << 4) | (game.start - 1)];
+        for (const m of game.moves) bytes.push(((m.from - 1) << 4) | (m.to - 1));
+        const c = crc16(bytes);
+        bytes.push(c >> 8, c & 255);
+        return 'PEG-' + toBase32(bytes).match(/.{1,4}/g).join('-');
+    }
+    function fail(reason) { return { ok: false, reason }; }
+    function decode(text) {
+        let s = String(text == null ? '' : text).toUpperCase().replace(/[\s\-_.:]/g, '');
+        if (s.startsWith('PEG')) s = s.slice(3);
+        s = s.replace(/[IL]/g, '1').replace(/O/g, '0');
+        if (!s) return fail('The Rematch code box is empty. Rematch codes start with PEG-.');
+        const bytes = fromBase32(s);
+        if (!bytes) return fail("That isn't a rematch code: it has letters or a length a rematch code never has.");
+        if (bytes.length < 4) return fail('That code is too short to be a rematch code.');
+        const data = bytes.slice(0, -2);
+        const sum = (bytes[bytes.length - 2] << 8) | bytes[bytes.length - 1];
+        if (crc16(data) !== sum) return fail("That rematch code's checksum doesn't match, so a letter is probably mistyped.");
+        if (data[0] !== 1) return fail('That rematch code is from a different version of Peg Boards.');
+        const bi = data[1] >> 4, start = (data[1] & 15) + 1;
+        if (bi >= BOARDS.length || start > HOLES) return fail("That rematch code names a board or start hole that doesn't exist.");
+        let mask = startMask(start);
+        const moves = [];
+        for (let i = 2; i < data.length; i++) {
+            const from = (data[i] >> 4) + 1, to = (data[i] & 15) + 1;
+            const j = jumpBetween(from, to);
+            if (!isLegal(mask, j)) return fail(`Step ${i - 1} of that rematch code isn't a legal jump (hole ${pad2(from)} into hole ${pad2(to)}).`);
+            mask = apply(mask, j);
+            moves.push(j);
+        }
+        return { ok: true, board: BOARDS[bi], start, moves, mask };
+    }
+
+    return Object.freeze({ ROWS, HOLES, FULL, ROW, POS, DIRS, JUMPS, holeAt, bit, has, count, jumpBetween, isLegal,
+        legalMoves, apply, startMask, best, hint, ALPHA, crc16, encode, decode, pad2 });
+})();
+</script>
+
+<script>
+'use strict';
+// ═══ CONSTANTS ═══════════════════════════════════════════════════════════════
+const R = PegRules;
+const STORE_KEY = 'fox-peg-boards-v1';
+const pad2 = R.pad2;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const BOARD_KEYS = ['cow', 'fox'];
+const BOARD_NAMES = { cow: 'Cow board', fox: 'Fox board' };
+const SHORT_NAMES = { cow: 'Cow', fox: 'Fox' };
+// The Cow board's record opens with its first game on record: the mark to beat.
+const FIRST_MARK = Object.freeze({ id: 'first-on-record', pegs: 2, day: '2026-02-21', at: Date.UTC(2026, 1, 21, 12), start: 1, first: true });
+const HOLE_HIT = 22;        // half of the 44 px hole tap target
+const HEAD_PAD = 1.3;       // a peg's head ellipse, padded 30% for thumbs
+const SHANK_PX = 7;         // and its shank: this close (board-image px) to the head-to-hole line
+const HOLE_CORE = 10;       // CSS px around a hole's centre that always means that hole (Heartbeat taps the exact centre)
+const FB_W = 1000, FB_H = 900; // the plain fallback board's virtual image size
+
+// ═══ SMALL HELPERS ═══════════════════════════════════════════════════════════
+function dayKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+function shortDate(key) { const [, m, d] = key.split('-').map(Number); return `${MONTHS[m - 1]} ${d}`; }
+function isRematchDay(d) { return d.getMonth() === 1 && d.getDate() === 21; }
+function plural(n, one, many) { return `${n} ${n === 1 ? one : many}`; }
+function pegsLeftText(n) { return `${plural(n, 'peg', 'pegs')} left`; }
+function moveText(m) { return `hole ${pad2(m.from)} over ${pad2(m.over)} into ${pad2(m.to)}`; }
+function moveLabel(m) { return `Jump from hole ${pad2(m.from)} over hole ${pad2(m.over)} into hole ${pad2(m.to)}`; }
+function holesText(list) {
+    const xs = [...new Set(list)].sort((a, b) => a - b).map(pad2);
+    if (xs.length === 1) return `hole ${xs[0]}`;
+    return `holes ${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`;
+}
+function pegColour(board, n) { return board === 'fox' ? 'orange' : (n % 2 === 1 ? 'cream' : 'black'); }
+const pct = (v) => `${(v * 100).toFixed(4)}%`;
+function el(tag, attrs, text) {
+    const e = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) if (v != null) e.setAttribute(k, v);
+    if (text != null) e.textContent = text;
+    return e;
+}
+const reduceMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+// ═══ VERDICTS (our own words) ════════════════════════════════════════════════
+function verdict(pegs, board) {
+    const cow = board === 'cow';
+    if (pegs <= 1) return cow
+        ? 'Moon-crowned! One peg standing: the whole herd is mooing your name at the stars.'
+        : 'Moon-crowned! One peg standing: every one of the nine tails is wagging for you.';
+    if (pegs === 2) return cow
+        ? 'Clever calf! Two pegs left, one hop from the moon. The cow gives a proud, approving moo.'
+        : 'Clever kit! Two pegs left, one hop from the moon. The fox gives you a slow, proud blink.';
+    if (pegs === 3) return cow
+        ? 'Good grazing. Three pegs left: a steady, honest board. The cow chews it over and says: again?'
+        : 'Sly enough. Three pegs left: a tidy little trot. The fox flicks an ear and says: again?';
+    if (pegs === 4) return cow
+        ? 'Meadow wander. Four pegs left: the pegs got cozy and stayed for tea. Shake it off and hop again.'
+        : 'Den nap. Four pegs left: the pegs curled up and dozed off. Shake it off and hop again.';
+    return cow
+        ? `Barn dance! ${pegs} pegs left: they threw a party in the hayloft and nobody went home. One more go?`
+        : `Fox trot! ${pegs} pegs left: they are still dancing round the den, and the fox is giggling. One more go?`;
+}
+
+// ═══ ASSETS: peg/boards.json (rendered in Blender), or a plain fallback ═══════
+function fallbackBoard(key) {
+    const holes = [null];
+    for (let n = 1; n <= R.HOLES; n++) {
+        const r = R.ROW[n], p = R.POS[n];
+        holes.push({ n, row: r, x: FB_W / 2 + (p - (r + 1) / 2) * 170, y: 150 + (r - 1) * 150 });
+    }
+    return { key, name: BOARD_NAMES[key], width: FB_W, height: FB_H, view: { x: 0, y: 0, w: FB_W, h: FB_H }, holes, pegs: null, image: null, turntable: null, fallback: true };
+}
+let BOARDS = { cow: fallbackBoard('cow'), fox: fallbackBoard('fox') };
+let assetsSource = 'fallback';
+
+function validBoard(b, colours) {
+    if (!b || typeof b.image !== 'string' || !(b.width > 0) || !(b.height > 0)) return false;
+    if (!Array.isArray(b.holes) || b.holes.length !== R.HOLES || !b.pegs) return false;
+    for (let n = 1; n <= R.HOLES; n++) {
+        const h = b.holes.find((x) => x && x.n === n);
+        if (!h || !Number.isFinite(h.x) || !Number.isFinite(h.y)) return false;
+    }
+    for (const c of colours) {
+        const list = b.pegs[c];
+        if (!Array.isArray(list) || list.length !== R.HOLES) return false;
+        for (let n = 1; n <= R.HOLES; n++) {
+            const s = list.find((x) => x && x.n === n);
+            if (!s || typeof s.src !== 'string' || ![s.x, s.y, s.w, s.h].every(Number.isFinite)) return false;
+        }
+    }
+    return true;
+}
+function normaliseBoard(key, b) {
+    const holes = [null];
+    for (let n = 1; n <= R.HOLES; n++) {
+        const h = b.holes.find((x) => x.n === n);
+        const hd = h.head;
+        const head = hd && [hd.x, hd.y, hd.rx, hd.ry].every(Number.isFinite) && hd.rx > 0 && hd.ry > 0 ? { x: +hd.x, y: +hd.y, rx: +hd.rx, ry: +hd.ry } : null;
+        holes.push({ n, row: R.ROW[n], x: +h.x, y: +h.y, head });
+    }
+    const pegs = {};
+    for (const c of Object.keys(b.pegs)) {
+        if (!Array.isArray(b.pegs[c])) continue;
+        pegs[c] = [null];
+        for (let n = 1; n <= R.HOLES; n++) pegs[c].push(b.pegs[c].find((x) => x && x.n === n) || null);
+    }
+    const t = b.turntable;
+    const turntable = t && typeof t.src === 'string' && t.frames > 1 && t.frameWidth > 0 && t.frameHeight > 0 ? { src: t.src, frames: t.frames, frameWidth: t.frameWidth, frameHeight: t.frameHeight } : null;
+    const B = { key, name: BOARD_NAMES[key], image: b.image, width: +b.width, height: +b.height, holes, pegs, turntable, fallback: false };
+    B.view = cropView(b, B);
+    return B;
+}
+// The part of the render the page shows. The board sits in the middle of a square
+// studio shot, so showing the whole square would spend half the phone on backdrop.
+// An optional "view": {x, y, w, h} in boards.json wins; otherwise the crop is taken
+// around the holes and peg sprites: the triangle's corners reach about 0.4 of the
+// hole spread past the outer holes, and its front edge sits below the last row.
+function cropView(raw, B) {
+    const v = raw.view;
+    if (v && [v.x, v.y, v.w, v.h].every(Number.isFinite) && v.w > 0 && v.h > 0) return { x: +v.x, y: +v.y, w: +v.w, h: +v.h };
+    let hx0 = Infinity, hx1 = -Infinity, hy0 = Infinity, hy1 = -Infinity, sy0 = Infinity;
+    for (let n = 1; n <= R.HOLES; n++) {
+        const h = B.holes[n];
+        hx0 = Math.min(hx0, h.x); hx1 = Math.max(hx1, h.x); hy0 = Math.min(hy0, h.y); hy1 = Math.max(hy1, h.y);
+        for (const c of Object.keys(B.pegs)) if (B.pegs[c][n]) sy0 = Math.min(sy0, B.pegs[c][n].y);
+    }
+    const spanX = hx1 - hx0, spanY = hy1 - hy0;
+    const x0 = Math.max(0, hx0 - 0.4 * spanX), x1 = Math.min(B.width, hx1 + 0.4 * spanX);
+    const y0 = Math.max(0, Math.min(sy0, hy0) - 0.15 * spanY), y1 = Math.min(B.height, hy1 + 0.75 * spanY);
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+// Board-image pixels to a percentage of the shown view.
+const vx = (B, x) => pct((x - B.view.x) / B.view.w);
+const vy = (B, y) => pct((y - B.view.y) / B.view.h);
+const vw = (B, w) => pct(w / B.view.w);
+const vh = (B, h) => pct(h / B.view.h);
+async function loadBoards() {
+    try {
+        const res = await fetch('peg/boards.json');
+        if (!res.ok) return;
+        const data = await res.json();
+        for (const key of BOARD_KEYS) {
+            const b = data && data.boards && data.boards[key];
+            if (validBoard(b, key === 'cow' ? ['cream', 'black'] : ['orange'])) { BOARDS[key] = normaliseBoard(key, b); assetsSource = 'contract'; }
+        }
+    } catch (e) { /* no contract yet, offline, or opened from a file: the plain board plays the same */ }
+}
+// If any rendered image fails to load, that board falls back to the plain one.
+function assetFailed(key) {
+    if (!BOARDS[key] || BOARDS[key].fallback) return;
+    BOARDS[key] = fallbackBoard(key);
+    render();
+}
+const preloaded = {};
+function preload(key) {
+    const B = BOARDS[key];
+    if (!B || B.fallback || preloaded[key]) return;
+    preloaded[key] = [];
+    const srcs = [B.image];
+    for (const c of Object.keys(B.pegs)) for (let n = 1; n <= R.HOLES; n++) if (B.pegs[c][n]) srcs.push(B.pegs[c][n].src);
+    for (const s of new Set(srcs)) { const im = new Image(); im.src = s; preloaded[key].push(im); }
+}
+
+// ═══ STORE ═══════════════════════════════════════════════════════════════════
+function blankStore() {
+    return { version: 1, seq: 0, screen: 'home', pending: null, game: null, replay: null, lastCode: null,
+        records: { cow: [Object.assign({}, FIRST_MARK)], fox: [] } };
+}
+function validGame(g) {
+    if (!g || !BOARD_KEYS.includes(g.board) || !(g.start >= 1 && g.start <= R.HOLES) || !Array.isArray(g.moves)) return false;
+    let mask = R.startMask(g.start);
+    for (const m of g.moves) {
+        const j = m && R.jumpBetween(m.from, m.to);
+        if (!R.isLegal(mask, j)) return false;
+        mask = R.apply(mask, j);
+    }
+    return true;
+}
+function readStore() {
+    try {
+        const s = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (s && s.version === 1) {
+            const out = Object.assign(blankStore(), s);
+            out.records = Object.assign(blankStore().records, s.records || {});
+            for (const k of BOARD_KEYS) if (!Array.isArray(out.records[k])) out.records[k] = blankStore().records[k];
+            if (out.game && !validGame(out.game)) out.game = null;
+            if (out.game) out.game.moves = out.game.moves.map((m) => R.jumpBetween(m.from, m.to));
+            if (out.replay && !(out.replay.code && R.decode(out.replay.code).ok)) out.replay = null;
+            if (out.screen === 'play' && !out.game) out.screen = 'home';
+            if (out.screen === 'replay' && !out.replay) out.screen = 'home';
+            if (out.screen === 'start' && !BOARD_KEYS.includes(out.pending)) out.screen = 'home';
+            return out;
+        }
+    } catch (e) { /* fall through to a fresh store */ }
+    return blankStore();
+}
+let store = readStore();
+function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch (e) { /* storage full or blocked: play continues */ }
+}
+function recordStats(board) {
+    const rs = store.records[board] || [];
+    if (!rs.length) return null;
+    let last = rs[0];
+    for (const r of rs) if (r.at >= last.at) last = r;
+    return { games: rs.length, best: Math.min(...rs.map((r) => r.pegs)), one: rs.filter((r) => r.pegs === 1).length, last };
+}
+function syncArcadeStats() {
+    try {
+        const all = JSON.parse(localStorage.getItem('fox-arcade-stats') || '{}');
+        const c = recordStats('cow'), f = recordStats('fox');
+        all.pegBoards = { cowBest: c ? c.best : null, foxBest: f ? f.best : null,
+            games: (c ? c.games : 0) + (f ? f.games : 0), onePeg: (c ? c.one : 0) + (f ? f.one : 0) };
+        localStorage.setItem('fox-arcade-stats', JSON.stringify(all));
+    } catch (e) { /* ignore */ }
+}
+
+// ═══ GAME STATE ══════════════════════════════════════════════════════════════
+// Transient, per page view: what is selected, a shown hint, the last hop to animate.
+let ui = { selected: null, hint: null, anim: null, event: '', codeDraft: '' };
+function resetUi(event) { ui = { selected: null, hint: null, anim: null, event: event || '', codeDraft: ui.codeDraft }; }
+
+// Replays the move list from the start: which hole holds which colour of peg.
+function layoutOf(board, start, moves) {
+    const colours = Array(R.HOLES + 1).fill(null);
+    for (let n = 1; n <= R.HOLES; n++) if (n !== start) colours[n] = pegColour(board, n);
+    let mask = R.startMask(start);
+    for (const m of moves) {
+        colours[m.to] = colours[m.from];
+        colours[m.from] = null;
+        colours[m.over] = null;
+        mask = R.apply(mask, m);
+    }
+    return { mask, colours };
+}
+function current() { const g = store.game; return layoutOf(g.board, g.start, g.moves); }
+
+function newGame(board, start) {
+    store.seq = (store.seq || 0) + 1;
+    store.game = { id: `${Date.now().toString(36)}-${store.seq}`, board, start, moves: [] };
+    store.screen = 'play';
+    store.pending = null;
+    store.replay = null;
+    preload(board);
+}
+
+function finish(mask) {
+    const g = store.game;
+    const pegs = R.count(mask);
+    const name = BOARD_NAMES[g.board];
+    const others = store.records[g.board].filter((r) => r.id !== g.id);
+    const prevBest = others.length ? Math.min(...others.map((r) => r.pegs)) : null;
+    const entry = { id: g.id, pegs, day: dayKey(new Date()), at: Date.now(), start: g.start };
+    store.records[g.board] = [...others, entry];
+    store.lastCode = R.encode(g);
+    let extra = '';
+    if (prevBest == null) extra = ` First ${name} game on record: ${pegsLeftText(pegs)}.`;
+    else if (pegs < prevBest) extra = ` New ${name} best: ${pegsLeftText(pegs)}.`;
+    if (g.board === 'cow' && prevBest != null && prevBest >= FIRST_MARK.pegs && pegs < FIRST_MARK.pegs) extra += ' The Feb 21 mark of 2 pegs is beaten!';
+    return `No moves left: ${pegsLeftText(pegs)}. ${verdict(pegs, g.board)}${extra}`;
+}
+
+function playJump(j) {
+    const g = store.game;
+    const st = current();
+    if (!R.isLegal(st.mask, j)) { ui.event = "That jump isn't open right now."; render(); return; }
+    g.moves.push(j);
+    const after = R.apply(st.mask, j);
+    resetUi('');
+    ui.anim = { from: j.from, over: j.over, to: j.to, overColour: st.colours[j.over] };
+    if (!R.legalMoves(after).length) ui.event = finish(after);
+    commit();
+}
+
+// ═══ ACTIONS ═════════════════════════════════════════════════════════════════
+function tapHole(n) {
+    const st = current();
+    const moves = R.legalMoves(st.mask);
+    ui.hint = null; ui.anim = null;
+    if (!moves.length) { ui.event = 'No moves left, so the pegs stay put. Tap Restart or New game to play again.'; render(); return; }
+    if (R.has(st.mask, n)) {
+        if (ui.selected === n) { ui.selected = null; ui.event = `Unselected the peg in hole ${pad2(n)}.`; render(); return; }
+        const mine = moves.filter((m) => m.from === n);
+        if (!mine.length) {
+            ui.selected = null;
+            ui.event = `The peg in hole ${pad2(n)} has no jump right now. Pegs that can jump: ${holesText(moves.map((m) => m.from))}.`;
+        } else {
+            ui.selected = n;
+            ui.event = `Selected the peg in hole ${pad2(n)}. It can land in ${holesText(mine.map((m) => m.to))}: tap that hole to jump.`;
+        }
+        render();
+        return;
+    }
+    if (ui.selected) {
+        const j = moves.find((m) => m.from === ui.selected && m.to === n);
+        if (j) { playJump(j); return; }
+        const mine = moves.filter((m) => m.from === ui.selected);
+        ui.event = `The peg in hole ${pad2(ui.selected)} can't land in hole ${pad2(n)}. It can land in ${holesText(mine.map((m) => m.to))}.`;
+        render();
+        return;
+    }
+    const into = moves.filter((m) => m.to === n);
+    ui.event = into.length
+        ? `Empty hole ${pad2(n)}. A peg can jump into it from ${holesText(into.map((m) => m.from))}: tap that peg first.`
+        : `Empty hole ${pad2(n)}. No peg can jump into it right now.`;
+    render();
+}
+function giveHint() {
+    const st = current();
+    ui.anim = null;
+    if (!R.legalMoves(st.mask).length) { ui.event = 'No moves left, so there is nothing to hint.'; render(); return; }
+    const j = R.hint(st.mask), b = R.best(st.mask);
+    ui.hint = j; ui.selected = null;
+    ui.event = b === 1
+        ? `Suggested move: ${moveLabel(j)}. It keeps a one-peg finish possible.`
+        : `Suggested move: ${moveLabel(j)}. A one-peg finish is out of reach now; this leaves the fewest pegs possible, ${b}.`;
+    render();
+}
+function undo() {
+    const g = store.game;
+    if (!g.moves.length) { resetUi('Nothing to undo yet: no jumps played.'); render(); return; }
+    const m = g.moves.pop();
+    resetUi(`Took back the last jump: ${moveText(m)}.`);
+    commit();
+}
+function restart() {
+    const g = store.game;
+    newGame(g.board, g.start);
+    resetUi(`Fresh pegs, same start: hole ${pad2(g.start)} empty.`);
+    commit();
+}
+function chooseBoard(key) {
+    store.pending = key;
+    store.screen = 'start';
+    resetUi('');
+    preload(key);
+    commit();
+}
+function begin(start) {
+    newGame(store.pending || 'cow', start);
+    resetUi(start === 1 ? 'Fresh board, classic start: hole 01 is empty.' : `Fresh board: hole ${pad2(start)} starts empty.`);
+    commit();
+}
+function goHome(event) {
+    store.game = null; store.replay = null; store.pending = null;
+    store.screen = 'home';
+    resetUi(event);
+    commit();
+}
+async function copyCode() {
+    const code = R.encode(store.game);
+    let ok = false;
+    try {
+        if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(code); ok = true; }
+    } catch (e) { ok = false; }
+    if (!ok) {
+        try {
+            const ta = el('textarea', { 'aria-hidden': 'true', style: 'position:fixed;left:-9999px;top:0;opacity:0' });
+            ta.value = code;
+            document.body.appendChild(ta);
+            ta.select();
+            ok = document.execCommand('copy');
+            ta.remove();
+        } catch (e) { ok = false; }
+    }
+    store.lastCode = code;
+    save();
+    ui.anim = null;
+    ui.event = ok
+        ? `Copied the rematch code: ${code}. Paste it in the Rematch code box on the boards screen to replay this game.`
+        : `Here is the rematch code: ${code}. Copying didn't work here, so write it down or select it below.`;
+    render();
+}
+function startReplay(code, event) {
+    const d = R.decode(code);
+    if (!d.ok) { ui.event = d.reason; render(); return; }
+    store.replay = { code: R.encode({ board: d.board, start: d.start, moves: d.moves }), step: 0 };
+    store.screen = 'replay';
+    store.game = null; store.pending = null;
+    resetUi(event || '');
+    preload(d.board);
+    commit();
+}
+function stepReplay(delta) {
+    const rp = store.replay, d = R.decode(rp.code);
+    const next = rp.step + delta;
+    ui.anim = null;
+    if (next < 0) { ui.event = 'Already at the start.'; render(); return; }
+    if (next > d.moves.length) { ui.event = 'Already at the last step.'; render(); return; }
+    rp.step = next;
+    ui.event = '';
+    if (delta > 0) {
+        const j = d.moves[next - 1];
+        const before = layoutOf(d.board, d.start, d.moves.slice(0, next - 1));
+        ui.anim = { from: j.from, over: j.over, to: j.to, overColour: before.colours[j.over] };
+    }
+    commit();
+}
+function playThisStart() {
+    const d = R.decode(store.replay.code);
+    newGame(d.board, d.start);
+    resetUi(`Rematch: your turn on the ${BOARD_NAMES[d.board]} from the same start, hole ${pad2(d.start)} empty.`);
+    commit();
+}
+function rematchOnCow() {
+    newGame('cow', 1);
+    resetUi(`Rematch day: the Cow board, classic start. The mark to beat is ${pegsLeftText(FIRST_MARK.pegs)}.`);
+    commit();
+}
+
+function act(name, arg) {
+    switch (name) {
+        case 'board': return chooseBoard(arg);
+        case 'begin': return begin(+arg);
+        case 'hole': return tapHole(+arg);
+        case 'move': { const [f, t] = String(arg).split('-').map(Number); return playJump(R.jumpBetween(f, t)); }
+        case 'hint': return giveHint();
+        case 'undo': return undo();
+        case 'restart': return restart();
+        case 'new': return goHome('Ready for a new game.');
+        case 'boards': return goHome('');
+        case 'copy': return copyCode();
+        case 'replay-code': {
+            const box = document.getElementById('code-box');
+            ui.codeDraft = box ? box.value : '';
+            return startReplay(ui.codeDraft);
+        }
+        case 'replay-last': return store.lastCode ? startReplay(store.lastCode, 'Replaying your last finished game.') : null;
+        case 'rematch-cow': return rematchOnCow();
+        case 'prev': return stepReplay(-1);
+        case 'next': return stepReplay(1);
+        case 'playstart': return playThisStart();
+        case 'endreplay': return goHome('Replay closed.');
+    }
+}
+// A hole button's centre is always that hole. Its outer ring can sit under the
+// head of a peg standing one row in front (the render is in perspective); a real
+// pointer tap there means the peg the person sees, so the peg wins. Keyboard
+// clicks (detail 0) and taps near the centre, which is where Heartbeat's label
+// taps land, are never redirected.
+function pegUnderHoleRing(btn, e) {
+    if (!btn.classList.contains('hole') || !e.detail) return 0;
+    const wrap = btn.closest('.board');
+    if (!wrap || !wrap.pegAtPoint) return 0;
+    const r = btn.getBoundingClientRect();
+    if (Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) <= HOLE_CORE) return 0;
+    const n = wrap.pegAtPoint(e.clientX, e.clientY);
+    return n && n !== Number(btn.dataset.arg) ? n : 0;
+}
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const peg = pegUnderHoleRing(b, e);
+    act(b.dataset.act, peg || b.dataset.arg);
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.id === 'code-box') { e.preventDefault(); act('replay-code'); }
+});
+document.addEventListener('input', (e) => { if (e.target && e.target.id === 'code-box') ui.codeDraft = e.target.value; });
+
+function commit() { save(); syncArcadeStats(); render(); }
+
+// ═══ RENDER: BOARD ═══════════════════════════════════════════════════════════
+function fallbackArt(key) {
+    const B = BOARDS[key];
+    const holes = [];
+    for (let n = 1; n <= R.HOLES; n++) {
+        const h = B.holes[n];
+        holes.push(`<circle cx="${h.x}" cy="${h.y}" r="30" fill="url(#hole-${key})"/>`);
+    }
+    const cow = key === 'cow';
+    const spots = cow ? '<g fill="#1b1b1b" opacity=".85" clip-path="url(#tri-cow)"><ellipse cx="250" cy="760" rx="95" ry="60"/><ellipse cx="690" cy="430" rx="70" ry="48"/><ellipse cx="820" cy="820" rx="80" ry="45"/><ellipse cx="430" cy="300" rx="40" ry="30"/></g>' : '';
+    return `<svg class="art" viewBox="0 0 ${FB_W} ${FB_H}" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+            <linearGradient id="wood-${key}" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="${cow ? '#f6ecd9' : '#d9773f'}"/><stop offset="1" stop-color="${cow ? '#d7c3a0' : '#8f3e1c'}"/>
+            </linearGradient>
+            <radialGradient id="hole-${key}" cx=".5" cy=".4" r=".6"><stop offset="0" stop-color="#120a05"/><stop offset=".8" stop-color="#2b1a0e"/><stop offset="1" stop-color="${cow ? '#9c8763' : '#5e2610'}"/></radialGradient>
+            <clipPath id="tri-${key}"><path d="M500 40 L960 862 L40 862 Z"/></clipPath>
+        </defs>
+        <path d="M500 52 L972 878 L28 878 Z" fill="rgba(0,0,0,.35)"/>
+        <path d="M500 40 L960 862 L40 862 Z" fill="url(#wood-${key})" stroke="${cow ? '#fff4e8' : '#ffb08f'}" stroke-width="6" stroke-linejoin="round"/>
+        ${spots}
+        ${holes.join('')}
+    </svg>`;
+}
+function pegNode(B, n, colour) {
+    const h = B.holes[n];
+    if (B.fallback) {
+        const d = el('div', { class: `peg fb ${colour}`, 'aria-hidden': 'true', 'data-hole': n, 'data-colour': colour });
+        Object.assign(d.style, { left: vx(B, h.x - 40), top: vy(B, h.y - 62), width: vw(B, 80), height: vh(B, 80), zIndex: 10 + n });
+        return d;
+    }
+    const sp = B.pegs[colour][n];
+    const im = el('img', { class: 'peg', alt: '', 'aria-hidden': 'true', draggable: 'false', 'data-hole': n, 'data-colour': colour });
+    im.addEventListener('error', () => assetFailed(B.key));
+    im.src = sp.src;
+    // Contract: stack in hole order 1 -> 15 (back to front), so front pegs overlap back ones.
+    Object.assign(im.style, { left: vx(B, sp.x), top: vy(B, sp.y), width: vw(B, sp.w), height: vh(B, sp.h), zIndex: 10 + n });
+    return im;
+}
+// ── Tapping what you see ─────────────────────────────────────────────────────
+function hasHeads(B) { return !B.fallback && B.holes.slice(1).every((h) => h.head); }
+function distToSegment(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, len2 = dx * dx + dy * dy;
+    const t = len2 ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2)) : 0;
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+}
+// The standing peg whose head (padded ellipse) or shank holds the point, front-most
+// (highest hole number) first; 0 when the point is on no peg.
+function pegAt(B, colours, px, py) {
+    for (let n = R.HOLES; n >= 1; n--) {
+        if (!colours[n]) continue;
+        const h = B.holes[n], hd = h.head;
+        if (!hd) continue;
+        const ex = (px - hd.x) / (hd.rx * HEAD_PAD), ey = (py - hd.y) / (hd.ry * HEAD_PAD);
+        if (ex * ex + ey * ey <= 1 || distToSegment(px, py, hd.x, hd.y, h.x, h.y) <= SHANK_PX) return n;
+    }
+    return 0;
+}
+
+// The board art plus pegs; `holeFor(n)` returns the element placed over hole n (or null).
+// `onPeg(n)`, if given, is what a tap on a standing peg's head or shank does.
+function boardNode(key, colours, holeFor, onPeg) {
+    const B = BOARDS[key];
+    const wrap = el('div', { class: `board board-${key} ${B.fallback ? 'plain' : 'rendered'}`, id: 'board', 'data-board': key });
+    if (B.fallback) wrap.innerHTML = fallbackArt(key);
+    else {
+        const clip = el('div', { class: 'clip', 'aria-hidden': 'true' });
+        const im = el('img', { class: 'board-img', alt: '', draggable: 'false' });
+        im.addEventListener('error', () => assetFailed(key));
+        im.src = B.image;
+        Object.assign(im.style, { left: vx(B, 0), top: vy(B, 0), width: vw(B, B.width), height: vh(B, B.height) });
+        clip.appendChild(im);
+        wrap.appendChild(clip);
+    }
+    for (let n = 1; n <= R.HOLES; n++) if (colours[n]) wrap.appendChild(pegNode(B, n, colours[n]));
+    if (onPeg && hasHeads(B)) {
+        // Which standing peg is drawn at this screen point (0 for none).
+        wrap.pegAtPoint = (cx, cy) => {
+            const r = wrap.getBoundingClientRect();
+            const s = r.width / B.view.w;
+            return pegAt(B, colours, B.view.x + (cx - r.left) / s, B.view.y + (cy - r.top) / s);
+        };
+        const layer = el('div', { class: 'heads', 'aria-hidden': 'true' });
+        layer.addEventListener('click', (e) => {
+            const n = wrap.pegAtPoint(e.clientX, e.clientY);
+            if (n) onPeg(n);
+        });
+        wrap.appendChild(layer);
+    }
+    if (holeFor) {
+        for (let n = 1; n <= R.HOLES; n++) {
+            const node = holeFor(n);
+            if (!node) continue;
+            node.style.left = vx(B, B.holes[n].x);
+            node.style.top = vy(B, B.holes[n].y);
+            wrap.appendChild(node);
+        }
+    }
+    return wrap;
+}
+// Size the board to the space left between the status line and the controls below
+// it, so all 15 holes and the Moves list stay above the fold, and no 44 px hole
+// target pokes outside the screen or into the Moves list.
+function fitBoard() {
+    const wrap = document.getElementById('board');
+    if (!wrap) return;
+    const B = BOARDS[wrap.dataset.board];
+    const view = document.getElementById('view');
+    const below = document.getElementById('below');
+    const dock = document.getElementById('dock');
+    const pageW = document.documentElement.clientWidth, pageH = window.innerHeight;
+    const W = B.view.w, H = B.view.h;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (let n = 1; n <= R.HOLES; n++) {
+        const x = B.holes[n].x - B.view.x, y = B.holes[n].y - B.view.y;
+        minX = Math.min(minX, x); maxX = Math.max(maxX, x); minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    const reach = HOLE_HIT + 3;
+    wrap.style.marginTop = '0px';
+    const top = wrap.getBoundingClientRect().top + window.scrollY + 6;
+    const reserve = below ? (Number(below.dataset.reserve) || below.offsetHeight) + 6 : 0;
+    const dockH = getComputedStyle(dock).display === 'none' ? 0 : dock.offsetHeight;
+    const availH = pageH - top - reserve - dockH - 6;
+    let s = Math.min(view.clientWidth / W, availH / H);
+    if (minX < W / 2) s = Math.min(s, (pageW / 2 - reach) / (W / 2 - minX));
+    if (maxX > W / 2) s = Math.min(s, (pageW / 2 - reach) / (maxX - W / 2));
+    for (let i = 0; i < 2; i++) {
+        const padT = Math.max(0, reach - minY * s), padB = Math.max(0, reach - (H - maxY) * s);
+        s = Math.min(s, (availH - padT - padB) / H);
+    }
+    s = Math.max(s, 0.1);
+    const padT = Math.max(0, reach - minY * s), padB = Math.max(0, reach - (H - maxY) * s);
+    wrap.style.width = `${W * s}px`;
+    wrap.style.height = `${H * s}px`;
+    wrap.style.marginTop = `${6 + padT}px`;
+    wrap.style.marginBottom = `${padB}px`;
+    wrap.dataset.scale = String(s);
+}
+// The hop: the landing peg arcs in from its old hole; the jumped peg fades away.
+function runAnim() {
+    const a = ui.anim;
+    ui.anim = null;
+    const wrap = document.getElementById('board');
+    if (!a || !wrap || reduceMotion()) return;
+    const B = BOARDS[wrap.dataset.board], s = Number(wrap.dataset.scale) || 1;
+    const landed = wrap.querySelector(`.peg[data-hole="${a.to}"]`);
+    if (landed) {
+        const dx = (B.holes[a.from].x - B.holes[a.to].x) * s, dy = (B.holes[a.from].y - B.holes[a.to].y) * s;
+        landed.style.setProperty('--dx', `${dx}px`);
+        landed.style.setProperty('--dy', `${dy}px`);
+        landed.style.setProperty('--lift', `${Math.round(22 + Math.hypot(dx, dy) * 0.25)}px`);
+        landed.classList.add('hop');
+        landed.addEventListener('animationend', () => landed.classList.remove('hop'), { once: true });
+    }
+    if (a.overColour) {
+        const ghost = pegNode(B, a.over, a.overColour);
+        ghost.classList.add('vanish');
+        ghost.removeAttribute('data-hole');
+        ghost.addEventListener('animationend', () => ghost.remove());
+        wrap.appendChild(ghost);
+        setTimeout(() => ghost.remove(), 600);
+    }
+}
+
+// ═══ RENDER: SCREENS ═════════════════════════════════════════════════════════
+function recordLine(board) {
+    const s = recordStats(board);
+    if (!s) return `${SHORT_NAMES[board]} record: no games yet. The first one sets the mark.`;
+    const last = s.last;
+    const lastWhen = `${shortDate(last.day)}${last.first ? ', the first game on record' : ''}`;
+    return `${SHORT_NAMES[board]} record: ${plural(s.games, 'game', 'games')}, best ${pegsLeftText(s.best)}, one-peg finishes ${s.one}, last result ${pegsLeftText(last.pegs)} (${lastWhen}).`;
+}
+function matchLine() {
+    const c = recordStats('cow'), f = recordStats('fox');
+    return `Cow vs Fox, fewest pegs left. Cow board best: ${c ? c.best : 'none yet'} · Fox board best: ${f ? f.best : 'none yet'}.`;
+}
+function markLine() {
+    const c = recordStats('cow');
+    if (c && c.best < FIRST_MARK.pegs) return `The Feb 21 mark (${pegsLeftText(FIRST_MARK.pegs)}, the first Cow board game on record) is beaten: Cow board best is now ${c.best}.`;
+    return `Mark to beat on the Cow board: ${pegsLeftText(FIRST_MARK.pegs)}, Feb 21 (the first game on record).`;
+}
+
+function renderHome(view) {
+    const pick = el('div', { class: 'pick' });
+    for (const key of BOARD_KEYS) {
+        const B = BOARDS[key];
+        const s = recordStats(key);
+        const card = el('button', { type: 'button', class: `pick-card ${key}`, 'data-act': 'board', 'data-arg': key, 'aria-label': BOARD_NAMES[key], 'data-fixed-primary': `pegs-${key}-board` });
+        if (B.turntable) {
+            const t = B.turntable;
+            const turn = el('div', { class: 'turn', 'aria-hidden': 'true' });
+            turn.style.backgroundImage = `url("${t.src}")`;
+            // Each frame is shown at the card's width; the empty sky above the board
+            // (the top quarter of a frame) is cropped off.
+            turn.style.backgroundSize = `${t.frames * 100}% auto`;
+            turn.style.aspectRatio = `${t.frameWidth} / ${Math.round(t.frameHeight * 0.75)}`;
+            turn.style.backgroundPositionY = '96%';
+            turn.style.animationTimingFunction = `steps(${t.frames}, jump-none)`;
+            const probe = new Image();
+            probe.onerror = () => { B.turntable = null; render(); };
+            probe.src = t.src;
+            card.appendChild(turn);
+        } else {
+            const mini = el('div', { class: 'mini', 'aria-hidden': 'true' });
+            const full = Array(R.HOLES + 1).fill(null);
+            for (let n = 1; n <= R.HOLES; n++) full[n] = pegColour(key, n);
+            const b = boardNode(key, full, null);
+            b.removeAttribute('id');
+            b.style.width = '100%';
+            b.style.aspectRatio = `${B.view.w} / ${B.view.h}`;
+            mini.appendChild(b);
+            card.appendChild(mini);
+        }
+        card.appendChild(el('span', { class: 'name' }, BOARD_NAMES[key]));
+        card.appendChild(el('span', { class: 'sub' }, s ? `best ${s.best} · ${plural(s.games, 'game', 'games')}` : 'no games yet'));
+        pick.appendChild(card);
+    }
+    view.appendChild(pick);
+    if (isRematchDay(new Date())) {
+        view.appendChild(el('button', { type: 'button', class: 'btn gold wide', 'data-act': 'rematch-cow', 'aria-label': 'Rematch on the Cow board' }, 'Rematch on the Cow board'));
+    }
+    const row = el('div', { class: 'home-row' });
+    const box = el('input', { id: 'code-box', type: 'text', 'aria-label': 'Rematch code box', placeholder: 'paste a PEG- code', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', inputmode: 'text' });
+    box.value = ui.codeDraft || '';
+    row.appendChild(box);
+    row.appendChild(el('button', { type: 'button', class: 'btn', 'data-act': 'replay-code', 'aria-label': 'Replay a rematch code', 'data-fixed-primary': 'pegs-replay-code' }, 'Replay code'));
+    view.appendChild(row);
+    if (store.lastCode) view.appendChild(el('button', { type: 'button', class: 'btn wide', 'data-act': 'replay-last', 'aria-label': 'Replay my last game' }, 'Replay my last game'));
+    const lines = el('div', { class: 'home-lines' });
+    lines.appendChild(el('p', { class: 'match' }, matchLine()));
+    lines.appendChild(el('p', null, markLine()));
+    lines.appendChild(el('p', null, recordLine('cow')));
+    lines.appendChild(el('p', null, recordLine('fox')));
+    view.appendChild(lines);
+}
+function homeStatus() {
+    return 'Peg Boards. Choose a board: tap Cow board or Fox board, then pick the hole that starts empty. '
+        + 'Jump a peg over a neighbour into an empty hole and the jumped peg comes off. Leave one peg to win.';
+}
+
+function renderStart(view) {
+    const key = store.pending;
+    const full = Array(R.HOLES + 1).fill(null);
+    for (let n = 1; n <= R.HOLES; n++) full[n] = pegColour(key, n);
+    view.appendChild(boardNode(key, full, (n) => el('button', {
+        type: 'button', class: 'hole begin', 'data-act': 'begin', 'data-arg': n, 'data-fixed-primary': `pegs-begin-${pad2(n)}`,
+        'aria-label': n === 1 ? 'Begin with hole 01 empty, classic start' : `Begin with hole ${pad2(n)} empty`,
+    }), (n) => act('begin', n)));
+    const below = el('div', { class: 'below', id: 'below', 'data-reserve': '34' });
+    below.appendChild(el('p', { class: 'caption' }, 'Tap a peg to lift it out: that hole starts empty. Hole 01 at the top corner is the classic start.'));
+    view.appendChild(below);
+}
+function startStatus() {
+    return `${BOARD_NAMES[store.pending]}. Choose the starting empty hole: tap Begin with hole 01 empty for the classic start, or any other hole on the board. Every start can still finish with one peg.`;
+}
+
+function renderPlay(view) {
+    const g = store.game, st = current();
+    const moves = R.legalMoves(st.mask);
+    const selMoves = ui.selected ? moves.filter((m) => m.from === ui.selected) : [];
+    const landing = new Set(selMoves.map((m) => m.to));
+    const canJump = new Set(moves.map((m) => m.from));
+    view.appendChild(boardNode(g.board, st.colours, (n) => {
+        const peg = R.has(st.mask, n);
+        let label = `Hole ${pad2(n)}, row ${R.ROW[n]}, ${peg ? 'peg' : 'empty'}`;
+        if (peg && ui.selected === n) label += ', selected';
+        else if (peg && canJump.has(n)) label += ', can jump';
+        else if (!peg && landing.has(n)) label += ', can land';
+        const cls = ['hole'];
+        if (ui.selected === n) cls.push('sel');
+        if (landing.has(n)) cls.push('land');
+        if (ui.hint && (ui.hint.from === n || ui.hint.to === n)) cls.push('hint');
+        return el('button', { type: 'button', class: cls.join(' '), 'data-act': 'hole', 'data-arg': n, 'aria-label': label, 'data-fixed-primary': `pegs-hole-${pad2(n)}` });
+    }, (n) => act('hole', n)));
+    const wrap = document.getElementById('board') || view.querySelector('.board');
+    if (ui.selected) { const p = wrap.querySelector(`.peg[data-hole="${ui.selected}"]`); if (p) p.classList.add('glow'); }
+    if (ui.hint) { const p = wrap.querySelector(`.peg[data-hole="${ui.hint.from}"]`); if (p) p.classList.add('glow'); }
+
+    const below = el('div', { class: 'below moves', id: 'below' });
+    if (moves.length) {
+        below.appendChild(el('p', { class: 'moves-head' },
+            `Moves list: ${plural(moves.length, 'legal jump', 'legal jumps')}. Tap one to play it, or tap a peg, then the hole it lands in.`));
+        const grid = el('div', { class: 'move-grid' });
+        for (const m of moves) {
+            const suggested = ui.hint && ui.hint.from === m.from && ui.hint.to === m.to;
+            const b = el('button', { type: 'button', class: `move${suggested ? ' suggested' : ''}${ui.selected === m.from ? ' mine' : ''}`,
+                'data-act': 'move', 'data-arg': `${m.from}-${m.to}`, 'data-fixed-primary': 'pegs-move',
+                'aria-label': moveLabel(m) + (suggested ? ', suggested' : '') });
+            b.appendChild(document.createTextNode(`${pad2(m.from)} → ${pad2(m.to)}`));
+            b.appendChild(el('small', null, `over ${pad2(m.over)}`));
+            grid.appendChild(b);
+        }
+        below.appendChild(grid);
+    } else {
+        const n = R.count(st.mask);
+        const over = el('div', { class: 'over' });
+        over.appendChild(el('button', { type: 'button', class: 'copy', 'data-act': 'copy', 'aria-label': 'Copy rematch code', 'data-fixed-primary': 'pegs-copy-code' }, 'Copy rematch code'));
+        over.appendChild(el('p', { class: 'code' }, `Rematch code: ${R.encode(g)}`));
+        over.appendChild(el('p', { class: 'verdict' }, `${pegsLeftText(n)}. ${verdict(n, g.board)}`));
+        over.appendChild(el('p', { class: 'rec' }, recordLine(g.board)));
+        over.appendChild(el('p', { class: 'rec' }, matchLine()));
+        below.appendChild(over);
+    }
+    view.appendChild(below);
+}
+function playSummary() {
+    const g = store.game, st = current();
+    const n = R.count(st.mask), moves = R.legalMoves(st.mask);
+    const last = g.moves.length ? ` Last move: ${moveText(g.moves[g.moves.length - 1])}.` : ' No jumps yet.';
+    if (!moves.length) return `${BOARD_NAMES[g.board]}. Pegs left ${n}. Legal moves 0. Game over.${last}`;
+    const b = R.best(st.mask);
+    const can = b === 1 ? 'yes' : `no (best possible from here: ${pegsLeftText(b)})`;
+    return `${BOARD_NAMES[g.board]}. Pegs left ${n}. Legal moves ${moves.length}. Can still finish with one peg: ${can}.${last}`;
+}
+
+function renderReplay(view) {
+    const rp = store.replay, d = R.decode(rp.code);
+    const st = layoutOf(d.board, d.start, d.moves.slice(0, rp.step));
+    view.appendChild(boardNode(d.board, st.colours, (n) => el('span', {
+        class: 'hole ro', 'aria-label': `Hole ${pad2(n)}, row ${R.ROW[n]}, ${R.has(st.mask, n) ? 'peg' : 'empty'}`,
+    })));
+    const below = el('div', { class: 'below', id: 'below', 'data-reserve': '40' });
+    const list = el('ol', { class: 'steps' });
+    list.appendChild(el('li', { class: rp.step === 0 ? 'now' : null }, `Step 0: the start, hole ${pad2(d.start)} empty${rp.step === 0 ? ' (showing)' : ''}`));
+    d.moves.forEach((m, i) => list.appendChild(el('li', { class: rp.step === i + 1 ? 'now' : null }, `Step ${i + 1}: ${moveText(m)}${rp.step === i + 1 ? ' (showing)' : ''}`)));
+    below.appendChild(list);
+    view.appendChild(below);
+}
+function replayStatus() {
+    const rp = store.replay, d = R.decode(rp.code);
+    const total = d.moves.length, endPegs = R.count(d.mask);
+    const open = R.legalMoves(d.mask).length > 0;
+    const st = layoutOf(d.board, d.start, d.moves.slice(0, rp.step));
+    let s = `Replay. ${BOARD_NAMES[d.board]}, hole ${pad2(d.start)} empty at the start, ${plural(total, 'jump', 'jumps')}, ended with ${pegsLeftText(endPegs)}${open ? ' (jumps were still open)' : ''}. `;
+    s += rp.step === 0
+        ? `Step 0 of ${total}: the starting board, pegs left ${R.count(st.mask)}.`
+        : `Step ${rp.step} of ${total}: ${moveText(d.moves[rp.step - 1])}. Pegs left ${R.count(st.mask)}.`;
+    if (rp.step === total && total && !open) s += ` That is the whole game. ${verdict(endPegs, d.board)}`;
+    return s;
+}
+
+function render() {
+    const view = document.getElementById('view');
+    const keepDraft = document.getElementById('code-box');
+    if (keepDraft) ui.codeDraft = keepDraft.value;
+    view.textContent = '';
+    const scr = store.screen;
+    document.body.className = `s-${scr}`;
+    let status;
+    if (scr === 'start') { renderStart(view); status = startStatus(); }
+    else if (scr === 'play') { renderPlay(view); status = playSummary(); }
+    else if (scr === 'replay') { renderReplay(view); status = replayStatus(); }
+    else { renderHome(view); status = homeStatus(); }
+    const statusEl = document.getElementById('status');
+    statusEl.textContent = ui.event ? `${ui.event} ${status}` : status;
+    const gameOver = scr === 'play' && !R.legalMoves(current().mask).length;
+    statusEl.classList.toggle('over', gameOver);
+
+    const banner = document.getElementById('banner');
+    if (isRematchDay(new Date())) {
+        banner.hidden = false;
+        const c = recordStats('cow');
+        banner.textContent = c && c.best < FIRST_MARK.pegs
+            ? `Rematch day! Feb 21: the day the Cow board's first game on record left 2 pegs. That mark is beaten; play it again for old times' sake.`
+            : `Rematch day! Feb 21: the day the Cow board's first game on record left 2 pegs. Beat the mark today.`;
+    } else banner.hidden = true;
+
+    const notes = document.getElementById('notes');
+    notes.textContent = '';
+    if (scr !== 'home' && !gameOver) { // home and the game-over card show these already
+        notes.appendChild(el('p', { class: 'rec' }, matchLine()));
+        notes.appendChild(el('p', { class: 'rec' }, recordLine('cow')));
+        notes.appendChild(el('p', { class: 'rec' }, recordLine('fox')));
+        notes.appendChild(el('p', null, markLine()));
+    }
+    notes.appendChild(el('p', null, 'How to play: 15 holes in a triangle, every hole but one holds a peg. A move jumps one peg over a neighbouring peg, in a straight line, into an empty hole, and the jumped peg comes off. Keep going until no jump is left. One peg left is the best finish there is.'));
+    notes.appendChild(el('p', null, 'Every legal jump is in the Moves list. Hint names a jump that keeps the best finish in reach. The game saves after every jump, and each board keeps its own record on this device.'));
+    fitBoard();
+    runAnim();
+}
+
+window.addEventListener('resize', () => fitBoard());
+
+// ═══ ARRIVE ══════════════════════════════════════════════════════════════════
+function arrive() {
+    if (store.screen === 'play' && store.game) {
+        const g = store.game, st = current();
+        ui.event = R.legalMoves(st.mask).length
+            ? `Welcome back. Resuming the ${BOARD_NAMES[g.board]}: ${plural(g.moves.length, 'jump', 'jumps')} played.`
+            : `Welcome back. This ${BOARD_NAMES[g.board]} game is finished: ${pegsLeftText(R.count(st.mask))}.`;
+        preload(g.board);
+    } else if (store.screen === 'replay' && store.replay) {
+        ui.event = 'Welcome back to the replay.';
+    } else if (store.screen === 'start') {
+        ui.event = 'Welcome back.';
+    }
+    save();
+    syncArcadeStats();
+    render();
+    window.pegsReady = true;
+    setTimeout(() => { for (const k of BOARD_KEYS) preload(k); }, 400);
+}
+Promise.race([loadBoards(), new Promise((resolve) => setTimeout(resolve, 2500))]).then(arrive, arrive);
+</script>
+</body>
+</html>

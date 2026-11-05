@@ -213,3 +213,138 @@ What did change on existing pages, in case Heartbeat notices:
 - **All games:** CSS only (a faint star backdrop, focus rings, reduced-motion
   support, a back arrow drawn before "Back to Arcade" on Wordle, Chess and
   Sudoku). Nothing moved and no label changed.
+
+---
+
+## Peg Boards
+
+The classic 15-hole triangle peg-jump game, on two boards rendered in Blender:
+the **Cow board** (cream and black pegs) and the **Fox board** (orange pegs). It
+lives on the branch `big-swing/peg-boards`, **not on `main`**, so the live copy
+does not have it until Mu merges.
+
+| Game | URL path | Suggested `!open` name | Local server |
+|---|---|---|---|
+| Peg Boards (Cow vs Fox peg jump) | `/fox-arcade/pegs.html` | `pegs` | `http://192.168.12.107:19284/pegs.html` |
+
+From the arcade menu the card is `"Play Peg Boards"` (one new full-width card at
+the bottom; no existing card moved or changed its label). Back with
+`"Back to Fox Arcade"`.
+
+**What it is:** 15 holes in a triangle, every hole but one holds a peg. A move
+jumps one peg over a neighbouring peg, in a straight line, into an empty hole, and
+the jumped peg comes off. Play until no jump is left; one peg left is the best
+finish there is. Tap-only: no `!type` needed to play, no drag, no long-press, no
+confirm taps. The game saves after every jump.
+
+**Holes are numbered** from the back of the board: row 1 = hole 01 (the top
+corner), row 2 = 02-03, row 3 = 04-06, row 4 = 07-10, row 5 = 11-15, each row left
+to right. Always two digits.
+
+**What to read first** (top of `!screen`): the status line. It starts with what
+the last tap did (if anything), then always the whole position in words:
+
+`Cow board. Pegs left 13. Legal moves 4. Can still finish with one peg: yes. Last move: hole 04 over 02 into 01.`
+
+Once one peg is out of reach it says so:
+`Can still finish with one peg: no (best possible from here: 2 pegs left).`
+
+**Exact labels**
+
+| Screen | Tap | What it does |
+|---|---|---|
+| boards | `!tap "Cow board"` / `!tap "Fox board"` | chooses the board, then the start screen |
+| boards | `!tap "Replay my last game"` | (after a finished game) replays it step by step |
+| boards | `!tap "Rematch code box"`, then `!type "PEG-..."`, then `!tap "Replay a rematch code"` | replays a game from its rematch code (typing into this box is untested on the S26; `Replay my last game` needs no typing) |
+| boards | `!tap "Rematch on the Cow board"` | only on Feb 21: starts the Cow board, classic start |
+| start | `!tap "Begin with hole 01 empty, classic start"` | starts the game with hole 01 empty (`!tap "Begin with hole 01 empty"` also matches) |
+| start | `!tap "Begin with hole 05 empty"` (any 01-15) | starts with that hole empty; every start can finish with one peg |
+| start | `!tap "Back to boards"` | back |
+| play | `!tap "Jump from hole 04 over hole 02 into hole 01"` | **the one-tap move.** Every legal jump is its own button in the Moves list (at most 10 at once, always on screen) |
+| play | `!tap "Hint"` | the status names a jump that keeps the best finish in reach: `Suggested move: Jump from hole 06 over hole 05 into hole 04. It keeps a one-peg finish possible.` That button then reads `..., suggested` (tapping the plain label still works) |
+| play | `!tap "Hole 04"` then `!tap "Hole 01"` | the two-tap way: select a peg, then tap the empty hole it lands in |
+| play | `!tap "Undo"` | takes back the last jump (also after the game ends) |
+| play | `!tap "Restart"` | same board, same starting hole, fresh pegs |
+| play | `!tap "New game"` | back to the boards screen (the unfinished game is dropped) |
+| game over | `!tap "Copy rematch code"` | copies the code and shows it: `Copied the rematch code: PEG-....` |
+| replay | `!tap "Next step"` / `!tap "Previous step"` | one jump forward or back; the status says `Step 3 of 13: hole 01 over 03 into 06. Pegs left 11.` |
+| replay | `!tap "Play this start"` / `!tap "End replay"` | play the same board and start yourself / back to the boards |
+
+For people (Mu on his phone): touching a standing peg anywhere on its head or
+shank picks that peg, and touching an empty hole picks the hole, exactly as the
+labels do. This is a hidden layer with no labels; Heartbeat keeps using the labels,
+and a tap at a hole's centre (where label taps land) always means that hole.
+
+Hole labels carry the state after commas, so one `!screen` shows the whole board:
+`Hole 01, row 1, empty` · `Hole 04, row 3, peg, can jump` · `Hole 04, row 3, peg, selected` ·
+`Hole 01, row 1, empty, can land` (a landing spot for the selected peg).
+
+**Other status lines she may see**
+
+- `Selected the peg in hole 04. It can land in hole 01: tap that hole to jump.`
+- `The peg in hole 05 has no jump right now. Pegs that can jump: holes 04 or 06.`
+- `Empty hole 01. A peg can jump into it from holes 04 or 06: tap that peg first.`
+- `Took back the last jump: hole 01 over 03 into 06.` / `Nothing to undo yet: no jumps played.`
+- `Welcome back. Resuming the Cow board: 3 jumps played.` (after a reload or a new session)
+- The end: `No moves left: 1 peg left. Moon-crowned! One peg standing: ...` and, when it
+  happens, `New Cow board best: 1 peg left. The Feb 21 mark of 2 pegs is beaten!`
+  Fewer pegs, warmer verdict: 1 Moon-crowned, 2 Clever calf / Clever kit, 3 Good
+  grazing / Sly enough, 4 Meadow wander / Den nap, 5+ Barn dance / Fox trot.
+
+**Records and the rematch.** Each board keeps its own record: games, best pegs
+left, one-peg finishes, last result (`Cow record: ...`, `Fox record: ...`), and a
+match line: `Cow vs Fox, fewest pegs left. Cow board best: 2 · Fox board best: none yet.`
+The Cow board's record opens with its first game on record, **2 pegs left, Feb 21**,
+shown as `Mark to beat on the Cow board: 2 pegs left, Feb 21 (the first game on record).`
+Every Feb 21 (local date) a `Rematch day!` banner appears with a one-tap
+`Rematch on the Cow board`.
+
+A rematch code is board + starting hole + every jump, with a checksum (one wrong
+letter is caught: `That rematch code's checksum doesn't match, so a letter is
+probably mistyped.`). Codes ignore case and dashes. Example, the Cow board from the
+classic start following Hint every jump (a one-peg finish):
+`PEG-0403-0MR5-C69B-9H8R-57JN-SPXC-24P0`.
+
+**Sample session** (the Cow board, recorded by playing blind by labels, 12 steps)
+
+```
+!screen   -> Peg Boards. Choose a board: tap Cow board or Fox board, then pick the hole that starts empty. ...
+             [tap] Cow board   [tap] Fox board   [tap] Rematch code box   [tap] Replay a rematch code
+             Cow vs Fox, fewest pegs left. Cow board best: 2 · Fox board best: none yet.
+1  !tap "Cow board"                                   -> Cow board. Choose the starting empty hole: tap Begin with hole 01 empty
+                                                          for the classic start, or any other hole on the board. ...
+2  !tap "Begin with hole 01 empty, classic start"     -> Fresh board, classic start: hole 01 is empty. Cow board. Pegs left 14.
+                                                          Legal moves 2. Can still finish with one peg: yes. No jumps yet.
+             (Moves list: [tap] Jump from hole 04 over hole 02 into hole 01
+                          [tap] Jump from hole 06 over hole 03 into hole 01)
+3  !tap "Jump from hole 04 over hole 02 into hole 01" -> Cow board. Pegs left 13. Legal moves 4. Can still finish with one peg: yes.
+                                                          Last move: hole 04 over 02 into 01.
+4  !tap "Hint"                                        -> Suggested move: Jump from hole 06 over hole 05 into hole 04. It keeps a
+                                                          one-peg finish possible. Cow board. Pegs left 13. ...
+5  !tap "Jump from hole 06 over hole 05 into hole 04" -> Cow board. Pegs left 12. Legal moves 6. Can still finish with one peg: yes.
+                                                          Last move: hole 06 over 05 into 04.
+6  !tap "Hint"                                        -> Suggested move: Jump from hole 01 over hole 03 into hole 06. ...
+7  !tap "Hole 01"                                     -> Selected the peg in hole 01. It can land in hole 06: tap that hole to jump. ...
+8  !tap "Hole 06"                                     -> Cow board. Pegs left 11. Legal moves 4. Can still finish with one peg: yes.
+                                                          Last move: hole 01 over 03 into 06.
+9  !tap "Undo"                                        -> Took back the last jump: hole 01 over 03 into 06. Cow board. Pegs left 12. ...
+10 !tap "Hint"                                        -> Suggested move: Jump from hole 01 over hole 03 into hole 06. ...
+11 !tap "Jump from hole 01 over hole 03 into hole 06" -> Cow board. Pegs left 11. Legal moves 4. Can still finish with one peg: yes.
+                                                          Last move: hole 01 over 03 into 06.
+12 !tap "Hint"                                        -> (and so on: Hint, then its jump, 9 more times)
+...
+end                                                   -> No moves left: 1 peg left. Moon-crowned! One peg standing: the whole herd is
+                                                          mooing your name at the stars. New Cow board best: 1 peg left. The Feb 21
+                                                          mark of 2 pegs is beaten! Cow board. Pegs left 1. Legal moves 0. Game over.
+             [tap] Copy rematch code
+             Rematch code: PEG-0403-0MR5-C69B-9H8R-57JN-SPXC-24P0
+             Cow record: 2 games, best 1 peg left, one-peg finishes 1, last result 1 peg left (Nov 5).
+```
+
+A full game is 13 jumps; with Hint before each one it is about 28 taps, so it is
+fine to stop partway and resume next session (`Welcome back. Resuming the Cow board:
+5 jumps played.`). Without Hint, reading `Can still finish with one peg:` after each
+jump tells her the moment a choice cost the one-peg finish; `Undo` takes it back.
+
+Saves: `fox-peg-boards-v1` in localStorage; the arcade card reads
+`fox-arcade-stats.pegBoards` (`Cow best: 1 | Fox best: - | One-peg finishes: 1`).
