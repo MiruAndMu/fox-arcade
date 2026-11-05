@@ -24,6 +24,7 @@
 
 - **Hole numbering** (classic triangle, apex at the back of the board, away from the camera): row 1 = hole 1; row 2 = 2–3; row 3 = 4–6; row 4 = 7–10; row 5 = 11–15, each row numbered left to right as seen in the image.
 - **holes[].x/y**: the hole's centre on the board surface, projected through the render camera. Use it for tap targets, glow rings and jump arcs.
+- **holes[].head = {x, y, rx, ry}**: where a peg standing in that hole shows its head (the cup), as a screen ellipse. A person taps what they see, so a touch on a peg's head (or its shank, the line from head down to the hole) means that peg. Test front-most first (highest n), and let the exact hole targets keep priority for Heartbeat's label taps.
 - **pegs.<colour>[].x/y/w/h**: where that colour's peg sprite for hole n goes: its top-left corner and size, in board-image pixels. The sprite is already cut by the board where the peg sinks into the hole, and carries its own soft shadow, so the page simply stacks `<img>`s absolutely over the board image. Peg colour is part of a peg's identity: a peg keeps its colour when it jumps (draw the same colour's sprite at the landing hole).
 - **Cow** pegs come in two colours (`cream`, `black`); the starting layout alternates by a fixed pattern the game owns. **Fox** pegs are all `orange` (white tips).
 - **turntable.src**: a horizontal strip of `frames` frames (a full 360° turn of the full board with pegs), for the title/board-choice screen. Respect `prefers-reduced-motion` (show frame 0 still).

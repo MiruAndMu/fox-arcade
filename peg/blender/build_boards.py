@@ -49,7 +49,7 @@ CORNER_R = 0.022       # rounded corners
 SPACING = 0.040        # hole lattice spacing
 HOLE_R = 0.0056
 HOLE_DEPTH = 0.019
-PEG_SINK = 0.016       # how far a peg sits below the surface
+PEG_SINK = 0.012       # how far a peg sits below the surface
 SQ3 = math.sqrt(3)
 
 
@@ -257,9 +257,16 @@ def build_board(mat):
 
 
 # ─── a golf-tee peg ─────────────────────────────────────────────────────────
+# Scaled so a standing peg's head lands in the gap between two holes of the row
+# behind it, never on the hole two rows back (at full size a person tapping the head
+# of peg 08 hit hole 02). Real peg-game tees are short like this.
+TEE_SCALE = 0.78
 TEE = [(0.0, 0.0), (0.0010, 0.0035), (0.0024, 0.011), (0.0029, 0.026), (0.0031, 0.040),
        (0.0042, 0.0455), (0.0062, 0.0495), (0.0071, 0.0518), (0.0068, 0.0532), (0.0050, 0.0530),
        (0.0, 0.0518)]
+TEE = [(r * TEE_SCALE, z * TEE_SCALE) for r, z in TEE]
+HEAD_Z = 0.0515 * TEE_SCALE      # centre of the cup, peg-local
+HEAD_R = 0.0071 * TEE_SCALE
 
 
 def build_peg(name, mat):
@@ -276,8 +283,10 @@ def build_peg(name, mat):
     return ob
 
 
-def tipped_material(name, body, tip, split=0.0445):
+def tipped_material(name, body, tip, split=None):
     """Body colour below `split` (object z), tip colour above: a fox's white tail tip."""
+    if split is None:
+        split = 0.0445 * TEE_SCALE      # just under the cup, at whatever size the tee is
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -530,7 +539,14 @@ def build(board_id):
     holes_out = []
     for n, r, x, y in HOLES:
         hx, hy = px(sc, cam, (x, y, THICK))
-        holes_out.append({'n': n, 'row': r, 'x': round(hx, 1), 'y': round(hy, 1)})
+        zc = THICK - PEG_SINK + HEAD_Z
+        cx, cy = px(sc, cam, (x, y, zc))
+        rim = [px(sc, cam, (x + HEAD_R * math.cos(a), y + HEAD_R * math.sin(a), zc))
+               for a in [i * math.pi / 8 for i in range(16)]]
+        rx = max(abs(p[0] - cx) for p in rim)
+        ry = max(abs(p[1] - cy) for p in rim)
+        holes_out.append({'n': n, 'row': r, 'x': round(hx, 1), 'y': round(hy, 1),
+                          'head': {'x': round(cx, 1), 'y': round(cy, 1), 'rx': round(rx, 1), 'ry': round(ry, 1)}})
 
     # 1) the board alone
     for ob in peg_objs.values():
@@ -560,7 +576,7 @@ def build(board_id):
             bpy.context.view_layer.update()
             # sprite box: the peg's projected bounds, padded for its soft shadow
             corners = [peg.matrix_world @ Vector((cx, cy, cz)) for cx in (-0.008, 0.008)
-                       for cy in (-0.008, 0.008) for cz in (0.0, 0.056)]
+                       for cy in (-0.008, 0.008) for cz in (0.0, 0.056 * TEE_SCALE)]
             pts = [px(sc, cam, c) for c in corners]
             pad_l, pad_r, pad_t, pad_b = 34, 34, 10, 40
             x0 = max(0, int(min(p[0] for p in pts)) - pad_l)
