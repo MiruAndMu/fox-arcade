@@ -41,6 +41,7 @@ const STATES = [
 const NEW_STATES = [
     { id: 'four-tails', url: 'four-tails.html' },
     { id: 'moon-garden', url: 'moon-garden.html' },
+    { id: 'pegs', url: 'pegs.html' },
 ];
 const VIEWPORTS = ['phone', 'narrow'];
 

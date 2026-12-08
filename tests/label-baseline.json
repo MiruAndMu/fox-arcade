@@ -28,7 +28,9 @@
     "four-tails@phone": "2026-11-03",
     "four-tails@narrow": "2026-11-03",
     "moon-garden@phone": "2026-11-03",
-    "moon-garden@narrow": "2026-11-03"
+    "moon-garden@narrow": "2026-11-03",
+    "pegs@phone": "2026-11-05",
+    "pegs@narrow": "2026-11-05"
   },
   "states": {
     "index@phone": {
@@ -2867,6 +2869,66 @@
         "moon-garden-plot-4",
         "moon-garden-plot-5",
         "moon-garden-plot-6"
+      ]
+    },
+    "pegs@phone": {
+      "interactive": [
+        "Back to Fox Arcade",
+        "Cow board",
+        "Fox board",
+        "Rematch code box",
+        "Replay a rematch code"
+      ],
+      "labeled": [
+        "Back to Fox Arcade",
+        "Cow board",
+        "Fox board",
+        "Rematch code box",
+        "Replay a rematch code"
+      ],
+      "fixedPrimary": [
+        "pegs-back-to-boards",
+        "pegs-cow-board",
+        "pegs-end-replay",
+        "pegs-fox-board",
+        "pegs-hint",
+        "pegs-new-game",
+        "pegs-next-step",
+        "pegs-play-this-start",
+        "pegs-previous-step",
+        "pegs-replay-code",
+        "pegs-restart",
+        "pegs-undo"
+      ]
+    },
+    "pegs@narrow": {
+      "interactive": [
+        "Back to Fox Arcade",
+        "Cow board",
+        "Fox board",
+        "Rematch code box",
+        "Replay a rematch code"
+      ],
+      "labeled": [
+        "Back to Fox Arcade",
+        "Cow board",
+        "Fox board",
+        "Rematch code box",
+        "Replay a rematch code"
+      ],
+      "fixedPrimary": [
+        "pegs-back-to-boards",
+        "pegs-cow-board",
+        "pegs-end-replay",
+        "pegs-fox-board",
+        "pegs-hint",
+        "pegs-new-game",
+        "pegs-next-step",
+        "pegs-play-this-start",
+        "pegs-previous-step",
+        "pegs-replay-code",
+        "pegs-restart",
+        "pegs-undo"
       ]
     }
   }
