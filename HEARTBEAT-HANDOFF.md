@@ -220,8 +220,7 @@ What did change on existing pages, in case Heartbeat notices:
 
 The classic 15-hole triangle peg-jump game, on two boards rendered in Blender:
 the **Cow board** (cream and black pegs) and the **Fox board** (orange pegs). It
-lives on the branch `big-swing/peg-boards`, **not on `main`**, so the live copy
-does not have it until Mu merges.
+is live on `main` (Pages) since 2026-12-08.
 
 | Game | URL path | Suggested `!open` name | Local server |
 |---|---|---|---|

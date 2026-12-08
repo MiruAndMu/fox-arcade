@@ -1,1 +1,4 @@
 __pycache__/
+
+# Blender auto-backups (the .blend files are kept; the build script re-renders everything)
+*.blend1
