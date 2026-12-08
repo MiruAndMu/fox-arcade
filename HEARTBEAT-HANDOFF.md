@@ -59,7 +59,7 @@ equals or starts another word on that board, so `"Tile WORD"` is always one targ
 
 Spoiler note: this solves puzzle #1 ("Kettle On", the daily for 3 Nov 2026).
 Puzzles run one per day from that date, so once Mu merges, today's daily will be a
-later number and #1 only comes back as a practice puzzle or after 96 days. If
+later number and #1 only comes back as a practice puzzle or after 366 days. If
 Heartbeat reads this file directly, the table above is enough on its own.
 
 Session 1 (10 steps, stops partway; that is fine):
