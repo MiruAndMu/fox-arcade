@@ -15,6 +15,14 @@ Writes (repo-relative, see peg/CONTRACT.md):
   peg/boards.json                       hole centres + sprite boxes, from the camera
 
 Everything is procedural: no downloaded assets, no textures on disk.
+
+This repo is public, so a saved .blend must carry no paths from the machine that
+built it. save_blend() blanks them, saves, then reads the saved bytes back and
+stops if a home, temp or repo path is still inside. To clean an existing .blend
+without rebuilding anything:
+
+    Blender -b --factory-startup peg/blender/cow.blend \
+        -P peg/blender/build_boards.py -- --scrub
 """
 import json
 import math
@@ -481,6 +489,62 @@ def clean_sprite(path):
     bpy.data.images.remove(im)
 
 
+# ─── a .blend that is safe to publish ───────────────────────────────────────
+# Blender keeps these strings in fixed-size buffers and saves the whole buffer, so
+# setting a short value leaves the tail of a longer old one in the file (a render
+# output path, the file browser's home folder). Fill each buffer edge to edge first,
+# then set the value it should keep.
+def _overwrite(owner, prop, value):
+    blank = '/' * (owner.bl_rna.properties[prop].length_max - 1)
+    setattr(owner, prop, blank.encode() if isinstance(value, bytes) else blank)
+    setattr(owner, prop, value)
+
+
+def _blend_bytes(path):
+    with open(path, 'rb') as f:
+        raw = f.read()
+    if raw[:4] == b'\x28\xb5\x2f\xfd':                  # zstd, what compress=True writes
+        import io
+        import zstandard
+        with zstandard.ZstdDecompressor().stream_reader(io.BytesIO(raw), read_across_frames=True) as r:
+            return r.read()
+    if raw[:2] == b'\x1f\x8b':                          # gzip, older Blenders
+        import gzip
+        return gzip.decompress(raw)
+    return raw
+
+
+def _private_needles():
+    import getpass
+    import tempfile
+    user = getpass.getuser()
+    found = {os.path.expanduser('~'), REPO, os.path.realpath(REPO), tempfile.gettempdir(),
+             os.environ.get('TMPDIR', '').rstrip('/'), '/private/', f'Users/{user}', f'home/{user}'}
+    return sorted(n for n in found if len(n) > 1)
+
+
+def save_blend(path):
+    """Save the open file to path with no machine paths inside, and prove it."""
+    for sc in bpy.data.scenes:
+        _overwrite(sc.render, 'filepath', '//')
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                params = getattr(space, 'params', None) if space.type == 'FILE_BROWSER' else None
+                if params is not None:
+                    _overwrite(params, 'directory', b'')    # Blender fills it in when shown
+                    _overwrite(params, 'filename', '')
+    if bpy.data.filepath:
+        bpy.ops.file.make_paths_relative()
+    bpy.context.preferences.filepaths.save_version = 0      # no .blend1 beside it
+    bpy.ops.wm.save_as_mainfile(filepath=path, compress=True, relative_remap=True)
+    data = _blend_bytes(path)
+    left = [n for n in _private_needles() if n.encode() in data]
+    if left:
+        raise SystemExit(f'{os.path.basename(path)} still holds machine paths {left}; do not commit it')
+    print(f'[pegs] {os.path.basename(path)} saved, no machine paths inside')
+
+
 # ─── one board, end to end ──────────────────────────────────────────────────
 BOARDS = {
     'cow': dict(name='Cow board', felt=(0.045, 0.06, 0.085),
@@ -646,11 +710,12 @@ def build(board_id):
     strip.filepath_raw = os.path.join(IMG, f'{board_id}-turn.webp')
     strip.file_format = 'WEBP'
     strip.save()
+    bpy.data.images.remove(strip)
     # back to the scene as built, then keep a .blend for hand tweaks
     pivot.rotation_euler = (0, 0, 0)
     sc.render.resolution_x = sc.render.resolution_y = SIZE
     sc.cycles.samples = SAMPLES
-    bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, f'{board_id}.blend'), compress=True)
+    save_blend(os.path.join(HERE, f'{board_id}.blend'))
 
     return {
         'name': cfg['name'],
@@ -683,4 +748,9 @@ def main():
         print(f'[pegs] {bid} done')
 
 
-main()
+if '--scrub' in argv:
+    if not bpy.data.filepath:
+        raise SystemExit('--scrub cleans an open .blend: put the file before -P')
+    save_blend(bpy.data.filepath)
+else:
+    main()

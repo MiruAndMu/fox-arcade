@@ -12,8 +12,11 @@ screen, so one `!screen` after each `!tap` shows whether it worked.
 
 | Game | URL path | Suggested `!open` name | Local server |
 |---|---|---|---|
-| Four Tails (daily grouping puzzle) | `/fox-arcade/four-tails.html` | `four tails` | `http://192.168.12.107:19284/four-tails.html` |
-| The Moon Garden (slow shrine garden) | `/fox-arcade/moon-garden.html` | `moon garden` | `http://192.168.12.107:19284/moon-garden.html` |
+| Four Tails (daily grouping puzzle) | `/fox-arcade/four-tails.html` | `four tails` | `http://<house>:<port>/four-tails.html` |
+| The Moon Garden (slow shrine garden) | `/fox-arcade/moon-garden.html` | `moon garden` | `http://<house>:<port>/moon-garden.html` |
+
+`<house>:<port>` stands for the arcade's local server on the house network. The
+real address lives in the private house notes, not in this public repo.
 
 From the arcade menu the cards are `"Play Four Tails"` and `"Play Moon Garden"`.
 Both games return with `"Back to Fox Arcade"`, the same label every other game uses
@@ -224,7 +227,7 @@ is live on `main` (Pages) since 2026-12-08.
 
 | Game | URL path | Suggested `!open` name | Local server |
 |---|---|---|---|
-| Peg Boards (Cow vs Fox peg jump) | `/fox-arcade/pegs.html` | `pegs` | `http://192.168.12.107:19284/pegs.html` |
+| Peg Boards (Cow vs Fox peg jump) | `/fox-arcade/pegs.html` | `pegs` | `http://<house>:<port>/pegs.html` |
 
 From the arcade menu the card is `"Play Peg Boards"` (one new full-width card at
 the bottom; no existing card moved or changed its label). Back with
